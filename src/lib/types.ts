@@ -79,12 +79,8 @@ export interface WeddingDetails {
   venueName?: string | null;
   venueAddress?: string | null;
   venueMapsUrl?: string | null;
-  bridePhone?: string | null;
-  groomPhone?: string | null;
   brideFatherName?: string | null;
-  brideFatherPhone?: string | null;
   groomFatherName?: string | null;
-  groomFatherPhone?: string | null;
   rsvpContacts: RsvpContact[];
   timeline: TimelineEvent[];
   musicUrl?: string | null;

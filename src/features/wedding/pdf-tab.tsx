@@ -89,19 +89,8 @@ export function PdfTab() {
           <Input id="brideFatherName" {...register('brideFatherName')} />
         </Field>
         <Field>
-          <FieldLabel htmlFor="brideFatherPhone">Bride&apos;s Father&apos;s Phone</FieldLabel>
-          <Input id="brideFatherPhone" type="tel" {...register('brideFatherPhone')} />
-        </Field>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3.5">
-        <Field>
           <FieldLabel htmlFor="groomFatherName">Groom&apos;s Father&apos;s Name</FieldLabel>
           <Input id="groomFatherName" {...register('groomFatherName')} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="groomFatherPhone">Groom&apos;s Father&apos;s Phone</FieldLabel>
-          <Input id="groomFatherPhone" type="tel" {...register('groomFatherPhone')} />
         </Field>
       </div>
 

@@ -53,17 +53,6 @@ export function BasicsTab() {
           </Field>
         </div>
 
-        <div className="grid grid-cols-2 gap-3.5">
-          <Field>
-            <FieldLabel htmlFor="bridePhone">Bride&apos;s Phone</FieldLabel>
-            <Input id="bridePhone" type="tel" {...register('bridePhone')} />
-          </Field>
-          <Field>
-            <FieldLabel htmlFor="groomPhone">Groom&apos;s Phone</FieldLabel>
-            <Input id="groomPhone" type="tel" {...register('groomPhone')} />
-          </Field>
-        </div>
-
         <Field>
           <FieldLabel htmlFor="loveStory">Love Story (shown on invite page)</FieldLabel>
           <Textarea id="loveStory" rows={5} placeholder="How did you two meet? Share your story…" {...register('loveStory')} />
