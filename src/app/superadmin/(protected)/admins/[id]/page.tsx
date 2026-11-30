@@ -7,7 +7,7 @@ import toast from 'react-hot-toast';
 import { format } from 'date-fns';
 import api, { getErrorMessage } from '@/lib/api';
 import { CEREMONY_TYPE_LABELS, type Admin, type AdminStatus, type CeremonyType } from '@/lib/types';
-import { validateEmail, normalizeEmail } from '@/lib/validators';
+import { validateEmail, normalizeEmail, validateSubscriptionRange } from '@/lib/validators';
 import PhoneInput, { validatePhoneInput } from '@/components/PhoneInput';
 import { DEFAULT_PHONE_COUNTRY_ISO2, toE164, findCountryByIso2, parseE164, PHONE_COUNTRIES } from '@/lib/phone';
 
@@ -23,7 +23,7 @@ export default function AdminDetailPage() {
   const [deleting, setDeleting] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [resetLoading, setResetLoading] = useState(false);
-  const [errors, setErrors] = useState<{ email?: string; phone?: string }>({});
+  const [errors, setErrors] = useState<{ email?: string; phone?: string; subscriptionEnd?: string }>({});
   const [form, setForm] = useState({ displayName: '', email: '', phoneCountry: DEFAULT_PHONE_COUNTRY_ISO2, phoneNational: '', status: '' as AdminStatus, ceremonyType: 'WEDDING' as CeremonyType, subscriptionStart: '', subscriptionEnd: '' });
 
   useEffect(() => {
@@ -52,8 +52,13 @@ export default function AdminDetailPage() {
 
     const emailResult = validateEmail(form.email);
     const phoneError = validatePhoneInput(form.phoneCountry, form.phoneNational, false);
-    if (!emailResult.valid || phoneError) {
-      setErrors({ email: emailResult.valid ? undefined : emailResult.error, phone: phoneError });
+    const rangeResult = validateSubscriptionRange(form.subscriptionStart, form.subscriptionEnd);
+    if (!emailResult.valid || phoneError || !rangeResult.valid) {
+      setErrors({
+        email: emailResult.valid ? undefined : emailResult.error,
+        phone: phoneError,
+        subscriptionEnd: rangeResult.valid ? undefined : rangeResult.error,
+      });
       return;
     }
 
@@ -171,8 +176,32 @@ export default function AdminDetailPage() {
               </select>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-              <div><label className="input-label">Start Date</label><input type="date" className="input" value={form.subscriptionStart} onChange={e => setForm(f => ({ ...f, subscriptionStart: e.target.value }))} /></div>
-              <div><label className="input-label">End Date</label><input type="date" className="input" value={form.subscriptionEnd} onChange={e => setForm(f => ({ ...f, subscriptionEnd: e.target.value }))} /></div>
+              <div>
+                <label className="input-label">Start Date</label>
+                <input
+                  type="date"
+                  className="input"
+                  value={form.subscriptionStart}
+                  onChange={e => {
+                    setForm(f => ({ ...f, subscriptionStart: e.target.value }));
+                    if (errors.subscriptionEnd) setErrors(err => ({ ...err, subscriptionEnd: undefined }));
+                  }}
+                />
+              </div>
+              <div>
+                <label className="input-label">End Date</label>
+                <input
+                  type="date"
+                  className={`input ${errors.subscriptionEnd ? 'input-error' : ''}`}
+                  min={form.subscriptionStart || undefined}
+                  value={form.subscriptionEnd}
+                  onChange={e => {
+                    setForm(f => ({ ...f, subscriptionEnd: e.target.value }));
+                    if (errors.subscriptionEnd) setErrors(err => ({ ...err, subscriptionEnd: undefined }));
+                  }}
+                />
+                {errors.subscriptionEnd && <p className="error-text">{errors.subscriptionEnd}</p>}
+              </div>
             </div>
           </div>
         </div>

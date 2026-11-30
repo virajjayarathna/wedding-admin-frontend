@@ -20,3 +20,12 @@ export function validateEmail(raw: string): { valid: boolean; error?: string } {
   }
   return { valid: true };
 }
+
+/** Both dates are plain yyyy-mm-dd strings from an <input type="date">. */
+export function validateSubscriptionRange(start: string, end: string): { valid: boolean; error?: string } {
+  if (!start || !end) return { valid: true };
+  if (end < start) {
+    return { valid: false, error: 'End date cannot be before the start date.' };
+  }
+  return { valid: true };
+}

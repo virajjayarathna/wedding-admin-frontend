@@ -6,7 +6,7 @@ import api, { getErrorMessage } from '@/lib/api';
 import toast from 'react-hot-toast';
 import Link from 'next/link';
 import { CEREMONY_TYPE_LABELS, type CeremonyType } from '@/lib/types';
-import { validateEmail, normalizeEmail } from '@/lib/validators';
+import { validateEmail, normalizeEmail, validateSubscriptionRange } from '@/lib/validators';
 import PhoneInput, { validatePhoneInput } from '@/components/PhoneInput';
 import { DEFAULT_PHONE_COUNTRY_ISO2, toE164, findCountryByIso2, PHONE_COUNTRIES } from '@/lib/phone';
 
@@ -15,6 +15,7 @@ const CEREMONY_OPTIONS: CeremonyType[] = ['WEDDING', 'HOME_COMING'];
 interface FormErrors {
   email?: string;
   phone?: string;
+  subscriptionEnd?: string;
 }
 
 export default function NewAdminPage() {
@@ -36,6 +37,9 @@ export default function NewAdminPage() {
 
     const phoneError = validatePhoneInput(form.phoneCountry, form.phoneNational, false);
     if (phoneError) next.phone = phoneError;
+
+    const rangeResult = validateSubscriptionRange(form.subscriptionStart, form.subscriptionEnd);
+    if (!rangeResult.valid) next.subscriptionEnd = rangeResult.error;
 
     return next;
   }
@@ -129,11 +133,31 @@ export default function NewAdminPage() {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
             <div>
               <label className="input-label">Start Date</label>
-              <input id="new-admin-sub-start" type="date" className="input" value={form.subscriptionStart} onChange={e => set('subscriptionStart', e.target.value)} />
+              <input
+                id="new-admin-sub-start"
+                type="date"
+                className="input"
+                value={form.subscriptionStart}
+                onChange={e => {
+                  set('subscriptionStart', e.target.value);
+                  if (errors.subscriptionEnd) setErrors(err => ({ ...err, subscriptionEnd: undefined }));
+                }}
+              />
             </div>
             <div>
               <label className="input-label">End Date</label>
-              <input id="new-admin-sub-end" type="date" className="input" value={form.subscriptionEnd} onChange={e => set('subscriptionEnd', e.target.value)} />
+              <input
+                id="new-admin-sub-end"
+                type="date"
+                className={`input ${errors.subscriptionEnd ? 'input-error' : ''}`}
+                min={form.subscriptionStart || undefined}
+                value={form.subscriptionEnd}
+                onChange={e => {
+                  set('subscriptionEnd', e.target.value);
+                  if (errors.subscriptionEnd) setErrors(err => ({ ...err, subscriptionEnd: undefined }));
+                }}
+              />
+              {errors.subscriptionEnd && <p className="error-text">{errors.subscriptionEnd}</p>}
             </div>
           </div>
         </div>
