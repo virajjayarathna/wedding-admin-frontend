@@ -17,13 +17,18 @@ export async function POST(request: Request) {
 
   const { role, email, password } = parsed.data;
 
-  // role is constrained to the zod enum above, not attacker-controlled input.
-  // eslint-disable-next-line security/detect-object-injection
-  const backendResponse = await backendFetch(LOGIN_PATH[role], {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
-  });
+  let backendResponse: Response;
+  try {
+    // role is constrained to the zod enum above, not attacker-controlled input.
+    // eslint-disable-next-line security/detect-object-injection
+    backendResponse = await backendFetch(LOGIN_PATH[role], {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+  } catch {
+    return NextResponse.json({ success: false, message: 'Could not reach the server. Try again shortly.' }, { status: 502 });
+  }
 
   const data = await backendResponse.json().catch(() => null);
 

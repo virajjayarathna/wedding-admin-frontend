@@ -29,11 +29,16 @@ async function handle(request: NextRequest, path: string[]): Promise<Response> {
 
   const hasBody = !['GET', 'HEAD'].includes(request.method);
 
-  const backendResponse = await backendFetch(`${joined}${request.nextUrl.search}`, {
-    method: request.method,
-    headers,
-    body: hasBody ? await request.arrayBuffer() : undefined,
-  });
+  let backendResponse: Response;
+  try {
+    backendResponse = await backendFetch(`${joined}${request.nextUrl.search}`, {
+      method: request.method,
+      headers,
+      body: hasBody ? await request.arrayBuffer() : undefined,
+    });
+  } catch {
+    return NextResponse.json({ success: false, message: 'Could not reach the server. Try again shortly.' }, { status: 502 });
+  }
 
   const responseHeaders = new Headers(backendResponse.headers);
   responseHeaders.delete('content-encoding');

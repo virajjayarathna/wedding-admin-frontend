@@ -13,9 +13,16 @@ export async function GET() {
   // are always fresh, not just what was true at login time.
   if (session.role === 'ADMIN') {
     const token = await getSessionToken();
-    const backendResponse = await backendFetch('auth/admin/me', {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    let backendResponse: Response;
+    try {
+      backendResponse = await backendFetch('auth/admin/me', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+    } catch {
+      // Backend unreachable — the session itself is still valid (verified
+      // above), so don't clear the cookie over a transient outage.
+      return NextResponse.json({ success: false, message: 'Could not reach the server.' }, { status: 502 });
+    }
     const data = await backendResponse.json().catch(() => null);
     if (!backendResponse.ok || !data?.data) {
       await clearSessionCookie();

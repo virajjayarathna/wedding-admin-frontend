@@ -22,15 +22,19 @@ const eslintConfig = defineConfig([
       // One feature folder may not reach into another's internals — only
       // into src/lib, src/components, or its own files. Keeps the
       // feature-folder split from degrading back into a tangle.
-      "boundaries/element-types": [
+      "boundaries/dependencies": [
         "error",
         {
           default: "allow",
-          rules: [
+          policies: [
             {
-              from: ["feature"],
-              disallow: [["feature", { feature: "!${from.feature}" }]],
-              message: "Features may not import each other's internals. Share code via src/lib or src/components.",
+              from: [{ element: { type: "feature" } }],
+              disallow: [
+                {
+                  to: { element: { type: "feature", captured: { feature: "!{{from.feature}}" } } },
+                  message: "Features may not import each other's internals. Share code via src/lib or src/components.",
+                },
+              ],
             },
           ],
         },
