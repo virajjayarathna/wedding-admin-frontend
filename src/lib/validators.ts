@@ -1,7 +1,9 @@
 // Email normalization/validation shared across admin forms. Mirrors the
 // backend's src/common/email.util.ts — keep both in sync.
 
+// isSimpleEmail's 254-char cap below bounds this pattern's backtracking.
 const SIMPLE_EMAIL_PATTERN =
+  // eslint-disable-next-line security/detect-unsafe-regex
   /^[a-z0-9](?:[a-z0-9._%+-]*[a-z0-9])?@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/;
 
 export function normalizeEmail(raw: string): string {
@@ -9,6 +11,10 @@ export function normalizeEmail(raw: string): string {
 }
 
 export function isSimpleEmail(email: string): boolean {
+  // RFC 5321 caps an address at 254 chars. Rejecting longer input before the
+  // regex runs bounds its backtracking, closing a ReDoS on attacker-supplied
+  // strings (security/detect-unsafe-regex).
+  if (email.length > 254) return false;
   return SIMPLE_EMAIL_PATTERN.test(email);
 }
 
