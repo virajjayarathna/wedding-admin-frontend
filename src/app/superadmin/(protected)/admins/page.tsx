@@ -11,13 +11,20 @@ import { format } from 'date-fns';
 const STATUS_FILTERS: { value: string; label: string }[] = [
   { value: '', label: 'All' },
   { value: 'ACTIVE', label: 'Active' },
+  { value: 'TRIAL', label: 'Trial' },
   { value: 'PENDING', label: 'Pending' },
   { value: 'EXPIRED', label: 'Expired' },
   { value: 'SUSPENDED', label: 'Suspended' },
 ];
 
 function StatusBadge({ status }: { status: AdminStatus }) {
-  const map: Record<AdminStatus, string> = { ACTIVE: 'badge-active', PENDING: 'badge-pending', EXPIRED: 'badge-expired', SUSPENDED: 'badge-suspended' };
+  const map: Record<AdminStatus, string> = {
+    ACTIVE: 'badge-active',
+    TRIAL: 'badge-trial',
+    PENDING: 'badge-pending',
+    EXPIRED: 'badge-expired',
+    SUSPENDED: 'badge-suspended',
+  };
   return <span className={`badge ${map[status]}`}>{status}</span>;
 }
 

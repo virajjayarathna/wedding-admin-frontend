@@ -7,8 +7,11 @@ import toast from 'react-hot-toast';
 import { format } from 'date-fns';
 import api, { getErrorMessage } from '@/lib/api';
 import { CEREMONY_TYPE_LABELS, type Admin, type AdminStatus, type CeremonyType } from '@/lib/types';
+import { validateEmail, normalizeEmail, validateSubscriptionRange } from '@/lib/validators';
+import PhoneInput, { validatePhoneInput } from '@/components/PhoneInput';
+import { DEFAULT_PHONE_COUNTRY_ISO2, toE164, findCountryByIso2, parseE164, PHONE_COUNTRIES } from '@/lib/phone';
 
-const STATUS_OPTIONS: AdminStatus[] = ['PENDING', 'ACTIVE', 'SUSPENDED', 'EXPIRED'];
+const STATUS_OPTIONS: AdminStatus[] = ['PENDING', 'TRIAL', 'ACTIVE', 'SUSPENDED', 'EXPIRED'];
 const CEREMONY_OPTIONS: CeremonyType[] = ['WEDDING', 'HOME_COMING'];
 
 export default function AdminDetailPage() {
@@ -20,17 +23,20 @@ export default function AdminDetailPage() {
   const [deleting, setDeleting] = useState(false);
   const [newPassword, setNewPassword] = useState('');
   const [resetLoading, setResetLoading] = useState(false);
-  const [form, setForm] = useState({ displayName: '', email: '', phone: '', status: '' as AdminStatus, ceremonyType: 'WEDDING' as CeremonyType, subscriptionStart: '', subscriptionEnd: '' });
+  const [errors, setErrors] = useState<{ email?: string; phone?: string; subscriptionEnd?: string }>({});
+  const [form, setForm] = useState({ displayName: '', email: '', phoneCountry: DEFAULT_PHONE_COUNTRY_ISO2, phoneNational: '', status: '' as AdminStatus, ceremonyType: 'WEDDING' as CeremonyType, subscriptionStart: '', subscriptionEnd: '' });
 
   useEffect(() => {
     api.get(`/superadmin/admins/${id}`)
       .then(r => {
         const a: Admin = r.data.data;
         setAdmin(a);
+        const { iso2, national } = parseE164(a.phone);
         setForm({
           displayName: a.displayName,
           email: a.email,
-          phone: a.phone || '',
+          phoneCountry: iso2,
+          phoneNational: national,
           status: a.status,
           ceremonyType: a.ceremonyType ?? 'WEDDING',
           subscriptionStart: a.subscriptionStart ? a.subscriptionStart.substring(0, 10) : '',
@@ -43,9 +49,28 @@ export default function AdminDetailPage() {
 
   async function saveProfile(e: React.FormEvent) {
     e.preventDefault();
+
+    const emailResult = validateEmail(form.email);
+    const phoneError = validatePhoneInput(form.phoneCountry, form.phoneNational, false);
+    const rangeResult = validateSubscriptionRange(form.subscriptionStart, form.subscriptionEnd);
+    if (!emailResult.valid || phoneError || !rangeResult.valid) {
+      setErrors({
+        email: emailResult.valid ? undefined : emailResult.error,
+        phone: phoneError,
+        subscriptionEnd: rangeResult.valid ? undefined : rangeResult.error,
+      });
+      return;
+    }
+
     setSaving(true);
     try {
-      await api.patch(`/superadmin/admins/${id}`, { displayName: form.displayName, email: form.email, phone: form.phone || undefined, ceremonyType: form.ceremonyType });
+      const country = findCountryByIso2(form.phoneCountry) ?? PHONE_COUNTRIES[0];
+      await api.patch(`/superadmin/admins/${id}`, {
+        displayName: form.displayName,
+        email: normalizeEmail(form.email),
+        phone: form.phoneNational ? toE164(country, form.phoneNational) : undefined,
+        ceremonyType: form.ceremonyType,
+      });
       await api.patch(`/superadmin/admins/${id}/subscription`, {
         status: form.status,
         subscriptionStart: form.subscriptionStart ? new Date(form.subscriptionStart).toISOString() : null,
@@ -106,8 +131,29 @@ export default function AdminDetailPage() {
           <h2 style={{ fontSize: '15px', fontWeight: 600, marginBottom: '20px', color: 'var(--color-gold)' }}>Profile</h2>
           <div style={{ display: 'grid', gap: '14px' }}>
             <div><label className="input-label">Display Name</label><input className="input" value={form.displayName} onChange={e => setForm(f => ({ ...f, displayName: e.target.value }))} required /></div>
-            <div><label className="input-label">Email</label><input type="email" className="input" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} required /></div>
-            <div><label className="input-label">Phone</label><input className="input" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} /></div>
+            <div>
+              <label className="input-label">Email</label>
+              <input
+                type="email"
+                className={`input ${errors.email ? 'input-error' : ''}`}
+                value={form.email}
+                onChange={e => { setForm(f => ({ ...f, email: e.target.value })); if (errors.email) setErrors(err => ({ ...err, email: undefined })); }}
+                required
+              />
+              {errors.email && <p className="error-text">{errors.email}</p>}
+            </div>
+            <div>
+              <label className="input-label">Phone</label>
+              <PhoneInput
+                iso2={form.phoneCountry}
+                national={form.phoneNational}
+                onChange={(iso2, national) => {
+                  setForm(f => ({ ...f, phoneCountry: iso2, phoneNational: national }));
+                  if (errors.phone) setErrors(err => ({ ...err, phone: undefined }));
+                }}
+                error={errors.phone}
+              />
+            </div>
             <div>
               <label className="input-label">Ceremony Type</label>
               <select className="input" value={form.ceremonyType} onChange={e => setForm(f => ({ ...f, ceremonyType: e.target.value as CeremonyType }))}>
@@ -130,8 +176,32 @@ export default function AdminDetailPage() {
               </select>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-              <div><label className="input-label">Start Date</label><input type="date" className="input" value={form.subscriptionStart} onChange={e => setForm(f => ({ ...f, subscriptionStart: e.target.value }))} /></div>
-              <div><label className="input-label">End Date</label><input type="date" className="input" value={form.subscriptionEnd} onChange={e => setForm(f => ({ ...f, subscriptionEnd: e.target.value }))} /></div>
+              <div>
+                <label className="input-label">Start Date</label>
+                <input
+                  type="date"
+                  className="input"
+                  value={form.subscriptionStart}
+                  onChange={e => {
+                    setForm(f => ({ ...f, subscriptionStart: e.target.value }));
+                    if (errors.subscriptionEnd) setErrors(err => ({ ...err, subscriptionEnd: undefined }));
+                  }}
+                />
+              </div>
+              <div>
+                <label className="input-label">End Date</label>
+                <input
+                  type="date"
+                  className={`input ${errors.subscriptionEnd ? 'input-error' : ''}`}
+                  min={form.subscriptionStart || undefined}
+                  value={form.subscriptionEnd}
+                  onChange={e => {
+                    setForm(f => ({ ...f, subscriptionEnd: e.target.value }));
+                    if (errors.subscriptionEnd) setErrors(err => ({ ...err, subscriptionEnd: undefined }));
+                  }}
+                />
+                {errors.subscriptionEnd && <p className="error-text">{errors.subscriptionEnd}</p>}
+              </div>
             </div>
           </div>
         </div>

@@ -11,7 +11,7 @@ export interface AuthUser {
   subscriptionEnd?: string | null;
 }
 
-export type AdminStatus = 'PENDING' | 'ACTIVE' | 'SUSPENDED' | 'EXPIRED';
+export type AdminStatus = 'PENDING' | 'TRIAL' | 'ACTIVE' | 'SUSPENDED' | 'EXPIRED';
 export type RsvpStatus  = 'PENDING' | 'ATTENDING' | 'DECLINING' | 'MAYBE';
 export type GuestTitle  = string;
 export type MusicType   = 'SPOTIFY' | 'UPLOAD';
