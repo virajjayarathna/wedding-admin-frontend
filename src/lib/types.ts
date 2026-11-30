@@ -1,15 +1,6 @@
 // Shared TypeScript types for wedding admin frontend
-
-export type UserRole = 'SUPER_ADMIN' | 'ADMIN';
-
-export interface AuthUser {
-  id: string;
-  email: string;
-  role: UserRole;
-  displayName?: string;
-  status?: AdminStatus;
-  subscriptionEnd?: string | null;
-}
+// Auth types (UserRole, AuthUser) live in features/auth/schema.ts — zod is
+// the single source of truth for that shape, not a hand-written duplicate.
 
 export type AdminStatus = 'PENDING' | 'TRIAL' | 'ACTIVE' | 'SUSPENDED' | 'EXPIRED';
 export type RsvpStatus  = 'PENDING' | 'ATTENDING' | 'DECLINING' | 'MAYBE';
