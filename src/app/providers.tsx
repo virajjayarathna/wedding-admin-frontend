@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider, type Mutation } from '@tanstack/react-query';
 import { Toaster } from '@/components/ui/sonner';
 import { ApiError } from '@/lib/api-error';
 import { useAuthStore } from '@/features/auth/store';
@@ -14,11 +14,9 @@ function redirectToLogin() {
   window.location.href = onSuperAdminSide ? '/superadmin/login' : '/login';
 }
 
-function handleAuthError(error: unknown) {
-  if (error instanceof ApiError && error.status === 401) {
-    useAuthStore.getState().setUser(null);
-    redirectToLogin();
-  }
+function isLoginMutation(mutation?: Mutation<unknown, unknown, unknown>) {
+  const key = mutation?.options.mutationKey;
+  return Array.isArray(key) && key[0] === 'auth' && key[1] === 'login';
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -26,8 +24,27 @@ export function Providers({ children }: { children: React.ReactNode }) {
     () =>
       new QueryClient({
         defaultOptions: { queries: { retry: 1, staleTime: 30_000 } },
-        queryCache: new QueryCache({ onError: handleAuthError }),
-        mutationCache: new MutationCache({ onError: handleAuthError }),
+        queryCache: new QueryCache({
+          onError: (error) => {
+            if (error instanceof ApiError && error.status === 401) {
+              useAuthStore.getState().setUser(null);
+              redirectToLogin();
+            }
+          },
+        }),
+        mutationCache: new MutationCache({
+          onError: (error, _variables, _context, mutation) => {
+            // A failed login attempt (wrong credentials) is expected to 401
+            // — it isn't a session that just expired, and the login form
+            // needs to render that error itself rather than being redirected
+            // away from before it can.
+            if (isLoginMutation(mutation)) return;
+            if (error instanceof ApiError && error.status === 401) {
+              useAuthStore.getState().setUser(null);
+              redirectToLogin();
+            }
+          },
+        }),
       })
   );
 
