@@ -9,9 +9,11 @@ const isProd = process.env.NODE_ENV === "production";
 const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'" + (isProd ? "" : " 'unsafe-eval'"),
-  "style-src 'self' 'unsafe-inline'",
+  // Google Fonts stylesheet for the invitation-preview typefaces (see
+  // app/layout.tsx) and the actual font files it references.
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "img-src 'self' data: https:",
-  "font-src 'self' data:",
+  "font-src 'self' data: https://fonts.gstatic.com",
   "connect-src 'self'",
   "frame-ancestors 'none'",
   "base-uri 'self'",

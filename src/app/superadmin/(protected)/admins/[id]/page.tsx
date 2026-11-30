@@ -1,234 +1,344 @@
 'use client';
+
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, Trash2, RotateCcw } from 'lucide-react';
 import Link from 'next/link';
-import toast from 'react-hot-toast';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { ArrowLeft, Trash2, RotateCcw } from 'lucide-react';
+import { toast } from 'sonner';
 import { format } from 'date-fns';
-import api, { getErrorMessage } from '@/lib/api';
-import { CEREMONY_TYPE_LABELS, type Admin, type AdminStatus, type CeremonyType } from '@/lib/types';
-import { validateEmail, normalizeEmail, validateSubscriptionRange } from '@/lib/validators';
-import PhoneInput, { validatePhoneInput } from '@/components/PhoneInput';
-import { DEFAULT_PHONE_COUNTRY_ISO2, toE164, findCountryByIso2, parseE164, PHONE_COUNTRIES } from '@/lib/phone';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Field, FieldError, FieldGroup, FieldLabel, FieldDescription } from '@/components/ui/field';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import { PhoneInput } from '@/components/phone-input';
+import { Skeleton } from '@/components/ui/skeleton';
+import { CEREMONY_TYPE_LABELS, type AdminStatus, type CeremonyType } from '@/lib/types';
+import { resetPasswordSchema } from '@/features/admins/schema';
+import { useAdmin, useDeleteAdmin, useResetAdminPassword, useUpdateAdmin, useUpdateSubscription } from '@/features/admins/hooks';
 
 const STATUS_OPTIONS: AdminStatus[] = ['PENDING', 'TRIAL', 'ACTIVE', 'SUSPENDED', 'EXPIRED'];
 const CEREMONY_OPTIONS: CeremonyType[] = ['WEDDING', 'HOME_COMING'];
 
+const detailFormSchema = z
+  .object({
+    displayName: z.string().min(2, 'Display name must be at least 2 characters.'),
+    email: z.string().trim().toLowerCase().email('Enter a valid email address.'),
+    phone: z.string().optional(),
+    ceremonyType: z.enum(['WEDDING', 'HOME_COMING']),
+    status: z.enum(['PENDING', 'TRIAL', 'ACTIVE', 'SUSPENDED', 'EXPIRED']),
+    subscriptionStart: z.string().optional(),
+    subscriptionEnd: z.string().optional(),
+  })
+  .refine((v) => !v.subscriptionStart || !v.subscriptionEnd || v.subscriptionEnd >= v.subscriptionStart, {
+    message: 'End date cannot be before the start date.',
+    path: ['subscriptionEnd'],
+  });
+
+type DetailFormValues = z.infer<typeof detailFormSchema>;
+
+function toIsoDate(value: string | undefined): string | null {
+  return value ? new Date(`${value}T00:00:00.000Z`).toISOString() : null;
+}
+
 export default function AdminDetailPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const [admin, setAdmin] = useState<Admin | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const { data: admin, isPending } = useAdmin(id);
+  const updateAdmin = useUpdateAdmin(id);
+  const updateSubscription = useUpdateSubscription(id);
+  const deleteAdmin = useDeleteAdmin();
+  const resetPassword = useResetAdminPassword(id);
   const [newPassword, setNewPassword] = useState('');
-  const [resetLoading, setResetLoading] = useState(false);
-  const [errors, setErrors] = useState<{ email?: string; phone?: string; subscriptionEnd?: string }>({});
-  const [form, setForm] = useState({ displayName: '', email: '', phoneCountry: DEFAULT_PHONE_COUNTRY_ISO2, phoneNational: '', status: '' as AdminStatus, ceremonyType: 'WEDDING' as CeremonyType, subscriptionStart: '', subscriptionEnd: '' });
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+
+  const {
+    control,
+    register,
+    handleSubmit,
+    reset,
+    formState: { errors },
+  } = useForm<DetailFormValues>({ resolver: zodResolver(detailFormSchema) });
 
   useEffect(() => {
-    api.get(`/superadmin/admins/${id}`)
-      .then(r => {
-        const a: Admin = r.data.data;
-        setAdmin(a);
-        const { iso2, national } = parseE164(a.phone);
-        setForm({
-          displayName: a.displayName,
-          email: a.email,
-          phoneCountry: iso2,
-          phoneNational: national,
-          status: a.status,
-          ceremonyType: a.ceremonyType ?? 'WEDDING',
-          subscriptionStart: a.subscriptionStart ? a.subscriptionStart.substring(0, 10) : '',
-          subscriptionEnd: a.subscriptionEnd ? a.subscriptionEnd.substring(0, 10) : '',
-        });
-      })
-      .catch(e => toast.error(getErrorMessage(e)))
-      .finally(() => setLoading(false));
-  }, [id]);
+    if (!admin) return;
+    reset({
+      displayName: admin.displayName,
+      email: admin.email,
+      phone: admin.phone ?? '',
+      ceremonyType: admin.ceremonyType,
+      status: admin.status,
+      subscriptionStart: admin.subscriptionStart ? admin.subscriptionStart.substring(0, 10) : '',
+      subscriptionEnd: admin.subscriptionEnd ? admin.subscriptionEnd.substring(0, 10) : '',
+    });
+  }, [admin, reset]);
 
-  async function saveProfile(e: React.FormEvent) {
-    e.preventDefault();
-
-    const emailResult = validateEmail(form.email);
-    const phoneError = validatePhoneInput(form.phoneCountry, form.phoneNational, false);
-    const rangeResult = validateSubscriptionRange(form.subscriptionStart, form.subscriptionEnd);
-    if (!emailResult.valid || phoneError || !rangeResult.valid) {
-      setErrors({
-        email: emailResult.valid ? undefined : emailResult.error,
-        phone: phoneError,
-        subscriptionEnd: rangeResult.valid ? undefined : rangeResult.error,
-      });
-      return;
-    }
-
-    setSaving(true);
+  async function onSubmit(values: DetailFormValues) {
     try {
-      const country = findCountryByIso2(form.phoneCountry) ?? PHONE_COUNTRIES[0];
-      await api.patch(`/superadmin/admins/${id}`, {
-        displayName: form.displayName,
-        email: normalizeEmail(form.email),
-        phone: form.phoneNational ? toE164(country, form.phoneNational) : undefined,
-        ceremonyType: form.ceremonyType,
+      await updateAdmin.mutateAsync({
+        displayName: values.displayName,
+        email: values.email,
+        phone: values.phone || undefined,
+        ceremonyType: values.ceremonyType,
       });
-      await api.patch(`/superadmin/admins/${id}/subscription`, {
-        status: form.status,
-        subscriptionStart: form.subscriptionStart ? new Date(form.subscriptionStart).toISOString() : null,
-        subscriptionEnd: form.subscriptionEnd ? new Date(form.subscriptionEnd).toISOString() : null,
+      await updateSubscription.mutateAsync({
+        status: values.status,
+        subscriptionStart: toIsoDate(values.subscriptionStart),
+        subscriptionEnd: toIsoDate(values.subscriptionEnd),
       });
       toast.success('Admin updated successfully');
-    } catch (e) {
-      toast.error(getErrorMessage(e));
-    } finally {
-      setSaving(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Something went wrong.');
     }
   }
 
-  async function handleDelete() {
-    if (!confirm(`Delete "${admin?.displayName}"? This cannot be undone.`)) return;
-    setDeleting(true);
-    try {
-      await api.delete(`/superadmin/admins/${id}`);
-      toast.success('Admin deleted');
-      router.push('/superadmin/admins');
-    } catch (e) {
-      toast.error(getErrorMessage(e));
-      setDeleting(false);
-    }
+  function handleDelete() {
+    deleteAdmin.mutate(id, {
+      onSuccess: () => {
+        toast.success('Admin deleted');
+        router.push('/superadmin/admins');
+      },
+      onError: (error) => toast.error(error.message),
+    });
   }
 
-  async function handleResetPassword(e: React.FormEvent) {
+  function handleResetPassword(e: React.FormEvent) {
     e.preventDefault();
-    if (!newPassword || newPassword.length < 8) { toast.error('Password must be at least 8 characters'); return; }
-    setResetLoading(true);
-    try {
-      await api.post(`/superadmin/admins/${id}/reset-password`, { newPassword });
-      toast.success('Password reset successfully');
-      setNewPassword('');
-    } catch (e) {
-      toast.error(getErrorMessage(e));
-    } finally {
-      setResetLoading(false);
+    const parsed = resetPasswordSchema.safeParse({ newPassword });
+    if (!parsed.success) {
+      setPasswordError(parsed.error.issues[0]?.message ?? 'Invalid password.');
+      return;
     }
+    setPasswordError(null);
+    resetPassword.mutate(parsed.data, {
+      onSuccess: () => {
+        toast.success('Password reset successfully');
+        setNewPassword('');
+      },
+      onError: (error) => toast.error(error.message),
+    });
   }
 
-  if (loading) return <div style={{ padding: '40px', textAlign: 'center', color: 'var(--color-text-muted)' }}>Loading…</div>;
-  if (!admin) return <div style={{ padding: '40px', textAlign: 'center', color: 'var(--color-error)' }}>Admin not found</div>;
+  const saving = updateAdmin.isPending || updateSubscription.isPending;
+
+  if (isPending) {
+    return (
+      <div className="max-w-2xl space-y-5">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
+
+  if (!admin) {
+    return <p className="p-10 text-center text-muted-foreground">Admin not found</p>;
+  }
 
   return (
-    <div className="animate-fade-in" style={{ maxWidth: '680px' }}>
-      <Link href="/superadmin/admins" className="btn btn-ghost btn-sm" style={{ marginBottom: '16px', paddingLeft: '0' }}><ArrowLeft size={16} /> Back</Link>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '24px' }}>
+    <div className="animate-fade-in max-w-2xl">
+      <Button variant="ghost" size="sm" className="mb-3 -ml-2" asChild>
+        <Link href="/superadmin/admins">
+          <ArrowLeft className="size-4" />
+          Back
+        </Link>
+      </Button>
+
+      <div className="mb-6 flex items-start justify-between">
         <div>
-          <h1 className="page-title">{admin.displayName}</h1>
-          <p className="page-subtitle">Member since {format(new Date(admin.createdAt), 'MMMM d, yyyy')}</p>
+          <h1 className="font-heading text-2xl font-bold">{admin.displayName}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Member since {format(new Date(admin.createdAt), 'MMMM d, yyyy')}</p>
         </div>
-        <button className="btn btn-danger btn-sm" onClick={handleDelete} disabled={deleting}><Trash2 size={14} />{deleting ? 'Deleting…' : 'Delete'}</button>
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button variant="destructive" size="sm" disabled={deleteAdmin.isPending}>
+              <Trash2 className="size-3.5" />
+              {deleteAdmin.isPending ? 'Deleting…' : 'Delete'}
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Delete {admin.displayName}?</AlertDialogTitle>
+              <AlertDialogDescription>This cannot be undone.</AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleDelete}>Delete</AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
 
-      <form onSubmit={saveProfile} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-        <div className="card">
-          <h2 style={{ fontSize: '15px', fontWeight: 600, marginBottom: '20px', color: 'var(--color-gold)' }}>Profile</h2>
-          <div style={{ display: 'grid', gap: '14px' }}>
-            <div><label className="input-label">Display Name</label><input className="input" value={form.displayName} onChange={e => setForm(f => ({ ...f, displayName: e.target.value }))} required /></div>
-            <div>
-              <label className="input-label">Email</label>
-              <input
-                type="email"
-                className={`input ${errors.email ? 'input-error' : ''}`}
-                value={form.email}
-                onChange={e => { setForm(f => ({ ...f, email: e.target.value })); if (errors.email) setErrors(err => ({ ...err, email: undefined })); }}
-                required
-              />
-              {errors.email && <p className="error-text">{errors.email}</p>}
-            </div>
-            <div>
-              <label className="input-label">Phone</label>
-              <PhoneInput
-                iso2={form.phoneCountry}
-                national={form.phoneNational}
-                onChange={(iso2, national) => {
-                  setForm(f => ({ ...f, phoneCountry: iso2, phoneNational: national }));
-                  if (errors.phone) setErrors(err => ({ ...err, phone: undefined }));
-                }}
-                error={errors.phone}
-              />
-            </div>
-            <div>
-              <label className="input-label">Ceremony Type</label>
-              <select className="input" value={form.ceremonyType} onChange={e => setForm(f => ({ ...f, ceremonyType: e.target.value as CeremonyType }))}>
-                {CEREMONY_OPTIONS.map(c => <option key={c} value={c}>{CEREMONY_TYPE_LABELS[c]}</option>)}
-              </select>
-              <p style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginTop: '6px' }}>
-                Changing this re-renders the couple&apos;s invitation and PDF straight away — home-coming reads groom first.
-              </p>
-            </div>
-          </div>
-        </div>
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-primary">Profile</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <FieldGroup>
+              <Field data-invalid={!!errors.displayName}>
+                <FieldLabel htmlFor="displayName">Display Name</FieldLabel>
+                <Input id="displayName" aria-invalid={!!errors.displayName} {...register('displayName')} />
+                <FieldError {...(errors.displayName ? { errors: [errors.displayName] } : {})} />
+              </Field>
+              <Field data-invalid={!!errors.email}>
+                <FieldLabel htmlFor="email">Email</FieldLabel>
+                <Input id="email" type="email" aria-invalid={!!errors.email} {...register('email')} />
+                <FieldError {...(errors.email ? { errors: [errors.email] } : {})} />
+              </Field>
+              <Field data-invalid={!!errors.phone}>
+                <FieldLabel>Phone</FieldLabel>
+                <Controller
+                  control={control}
+                  name="phone"
+                  render={({ field }) => (
+                    <PhoneInput value={field.value ?? ''} onChange={field.onChange} aria-invalid={!!errors.phone} />
+                  )}
+                />
+                <FieldError {...(errors.phone ? { errors: [errors.phone] } : {})} />
+              </Field>
+              <Field>
+                <FieldLabel>Ceremony Type</FieldLabel>
+                <Controller
+                  control={control}
+                  name="ceremonyType"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {CEREMONY_OPTIONS.map((c) => (
+                          <SelectItem key={c} value={c}>
+                            {/* c is the typed CeremonyType enum, not arbitrary input. */}
+                            {/* eslint-disable-next-line security/detect-object-injection */}
+                            {CEREMONY_TYPE_LABELS[c]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+                <FieldDescription>
+                  Changing this re-renders the couple&apos;s invitation and PDF straight away — home-coming reads groom
+                  first.
+                </FieldDescription>
+              </Field>
+            </FieldGroup>
+          </CardContent>
+        </Card>
 
-        <div className="card">
-          <h2 style={{ fontSize: '15px', fontWeight: 600, marginBottom: '20px', color: 'var(--color-gold)' }}>Subscription</h2>
-          <div style={{ display: 'grid', gap: '14px' }}>
-            <div>
-              <label className="input-label">Status</label>
-              <select className="input" value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value as AdminStatus }))}>
-                {STATUS_OPTIONS.map(s => <option key={s} value={s}>{s}</option>)}
-              </select>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-              <div>
-                <label className="input-label">Start Date</label>
-                <input
-                  type="date"
-                  className="input"
-                  value={form.subscriptionStart}
-                  onChange={e => {
-                    setForm(f => ({ ...f, subscriptionStart: e.target.value }));
-                    if (errors.subscriptionEnd) setErrors(err => ({ ...err, subscriptionEnd: undefined }));
-                  }}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-primary">Subscription</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <FieldGroup>
+              <Field>
+                <FieldLabel>Status</FieldLabel>
+                <Controller
+                  control={control}
+                  name="status"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {STATUS_OPTIONS.map((s) => (
+                          <SelectItem key={s} value={s}>
+                            {s}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
                 />
+              </Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field>
+                  <FieldLabel htmlFor="subscriptionStart">Start Date</FieldLabel>
+                  <Input id="subscriptionStart" type="date" {...register('subscriptionStart')} />
+                </Field>
+                <Field data-invalid={!!errors.subscriptionEnd}>
+                  <FieldLabel htmlFor="subscriptionEnd">End Date</FieldLabel>
+                  <Input id="subscriptionEnd" type="date" aria-invalid={!!errors.subscriptionEnd} {...register('subscriptionEnd')} />
+                  <FieldError {...(errors.subscriptionEnd ? { errors: [errors.subscriptionEnd] } : {})} />
+                </Field>
               </div>
-              <div>
-                <label className="input-label">End Date</label>
-                <input
-                  type="date"
-                  className={`input ${errors.subscriptionEnd ? 'input-error' : ''}`}
-                  min={form.subscriptionStart || undefined}
-                  value={form.subscriptionEnd}
-                  onChange={e => {
-                    setForm(f => ({ ...f, subscriptionEnd: e.target.value }));
-                    if (errors.subscriptionEnd) setErrors(err => ({ ...err, subscriptionEnd: undefined }));
-                  }}
-                />
-                {errors.subscriptionEnd && <p className="error-text">{errors.subscriptionEnd}</p>}
-              </div>
-            </div>
-          </div>
-        </div>
+            </FieldGroup>
+          </CardContent>
+        </Card>
 
         {admin.wedding && (
-          <div className="card">
-            <h2 style={{ fontSize: '15px', fontWeight: 600, marginBottom: '12px', color: 'var(--color-gold)' }}>Wedding Info</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', fontSize: '13px', color: 'var(--color-text-secondary)' }}>
-              <div><span style={{ color: 'var(--color-text-muted)' }}>Couple: </span>{admin.wedding.brideName} & {admin.wedding.groomName}</div>
-              <div><span style={{ color: 'var(--color-text-muted)' }}>Slug: </span>/{admin.wedding.weddingSlug}</div>
-              <div><span style={{ color: 'var(--color-text-muted)' }}>Date: </span>{format(new Date(admin.wedding.weddingDate), 'MMM d, yyyy')}</div>
-              <div><span style={{ color: 'var(--color-text-muted)' }}>Published: </span>{admin.wedding.isPublished ? '✅ Yes' : '❌ No'}</div>
-            </div>
-          </div>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-primary">Wedding Info</CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-2 gap-3 text-[13px] text-muted-foreground">
+              <div>
+                <span className="text-muted-foreground/60">Couple: </span>
+                {admin.wedding.brideName} &amp; {admin.wedding.groomName}
+              </div>
+              <div>
+                <span className="text-muted-foreground/60">Slug: </span>/{admin.wedding.weddingSlug}
+              </div>
+              <div>
+                <span className="text-muted-foreground/60">Date: </span>
+                {format(new Date(admin.wedding.weddingDate), 'MMM d, yyyy')}
+              </div>
+              <div>
+                <span className="text-muted-foreground/60">Published: </span>
+                {admin.wedding.isPublished ? 'Yes' : 'No'}
+              </div>
+            </CardContent>
+          </Card>
         )}
 
-        <button id="save-admin-btn" type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving…' : 'Save Changes'}</button>
+        <Button type="submit" disabled={saving}>
+          {saving ? 'Saving…' : 'Save Changes'}
+        </Button>
       </form>
 
-      {/* Password Reset */}
-      <div className="card" style={{ marginTop: '20px' }}>
-        <h2 style={{ fontSize: '15px', fontWeight: 600, marginBottom: '16px', color: 'var(--color-gold)' }}>Reset Password</h2>
-        <form onSubmit={handleResetPassword} style={{ display: 'flex', gap: '12px' }}>
-          <input className="input" type="text" placeholder="New password (min. 8 chars)" value={newPassword} onChange={e => setNewPassword(e.target.value)} minLength={8} style={{ flex: 1 }} />
-          <button type="submit" className="btn btn-secondary" disabled={resetLoading}><RotateCcw size={14} />{resetLoading ? '…' : 'Reset'}</button>
-        </form>
-      </div>
+      <Card className="mt-5">
+        <CardHeader>
+          <CardTitle className="text-primary">Reset Password</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleResetPassword} className="flex gap-3">
+            <div className="flex-1">
+              <Input
+                type="text"
+                placeholder="New password (min. 8 chars)"
+                value={newPassword}
+                onChange={(e) => {
+                  setNewPassword(e.target.value);
+                  setPasswordError(null);
+                }}
+                aria-invalid={!!passwordError}
+              />
+              {passwordError && <p className="mt-1.5 text-sm text-destructive">{passwordError}</p>}
+            </div>
+            <Button type="submit" variant="secondary" disabled={resetPassword.isPending}>
+              <RotateCcw className="size-3.5" />
+              {resetPassword.isPending ? '…' : 'Reset'}
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
     </div>
   );
 }

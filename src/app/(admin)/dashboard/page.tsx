@@ -1,16 +1,16 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { Users, UserCheck, UserX, Clock, Hash, CalendarDays } from 'lucide-react';
-import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
-import Link from 'next/link';
-import toast from 'react-hot-toast';
-import { format } from 'date-fns';
-import api, { getErrorMessage } from '@/lib/api';
-import type { RsvpSummary, WeddingDetails } from '@/lib/types';
 
-// ─── Countdown — fully client-side to avoid hydration mismatch ────────────────
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Users, UserCheck, UserX, Clock, Hash, CalendarDays, type LucideIcon } from 'lucide-react';
+import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
+import { format } from 'date-fns';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useWedding, useRsvpSummary } from '@/features/wedding/hooks';
+
 function Countdown({ date }: { date: string }) {
-  // Start with null so server renders nothing, client fills in after mount
   const [parts, setParts] = useState<{ days: number; hrs: number; min: number; sec: number } | null>(null);
   const [past, setPast] = useState(false);
 
@@ -23,26 +23,27 @@ function Countdown({ date }: { date: string }) {
       }
       setParts({
         days: Math.floor(diff / 86400000),
-        hrs:  Math.floor((diff % 86400000) / 3600000),
-        min:  Math.floor((diff % 3600000) / 60000),
-        sec:  Math.floor((diff % 60000) / 1000),
+        hrs: Math.floor((diff % 86400000) / 3600000),
+        min: Math.floor((diff % 3600000) / 60000),
+        sec: Math.floor((diff % 60000) / 1000),
       });
     }
     tick();
-    const t = setInterval(tick, 1000);
-    return () => clearInterval(t);
+    const interval = setInterval(tick, 1000);
+    return () => clearInterval(interval);
   }, [date]);
 
-  // Don't render anything until client hydrates — avoids mismatch
-  if (parts === null && !past) return <div style={{ color: 'var(--color-text-muted)', fontSize: '14px' }}>Calculating…</div>;
-  if (past) return <div style={{ color: 'var(--color-text-muted)', fontSize: '14px' }}>Wedding day has passed — congratulations! 🎉</div>;
+  if (past) return <p className="text-sm text-muted-foreground">Wedding day has passed — congratulations! 🎉</p>;
+  if (!parts) return <p className="text-sm text-muted-foreground">Calculating…</p>;
 
   return (
-    <div style={{ display: 'flex', gap: '16px' }}>
-      {Object.entries(parts!).map(([label, val]) => (
-        <div key={label} style={{ textAlign: 'center' }}>
-          <div style={{ fontFamily: 'var(--font-display)', fontSize: '32px', fontWeight: 700, color: 'var(--color-accent)', lineHeight: 1 }}>{String(val).padStart(2, '0')}</div>
-          <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', textTransform: 'uppercase', marginTop: '4px' }}>{label}</div>
+    <div className="flex gap-4">
+      {Object.entries(parts).map(([label, value]) => (
+        <div key={label} className="text-center">
+          <div className="font-heading text-3xl leading-none font-bold text-primary">
+            {String(value).padStart(2, '0')}
+          </div>
+          <div className="mt-1 text-[11px] text-muted-foreground uppercase">{label}</div>
         </div>
       ))}
     </div>
@@ -51,117 +52,139 @@ function Countdown({ date }: { date: string }) {
 
 const RSVP_COLORS = { attending: '#22c55e', declining: '#ef4444', pending: '#94a3b8', maybe: '#f59e0b' };
 
+function StatCard({ label, value, color, icon: Icon }: { label: string; value: number; color: string; icon: LucideIcon }) {
+  return (
+    <Card>
+      <CardContent className="p-5">
+        <Icon className="size-5" style={{ color }} />
+        <div className="mt-2.5 font-heading text-[28px] leading-none font-bold" style={{ color }}>
+          {value}
+        </div>
+        <div className="mt-1 text-[13px] text-muted-foreground">{label}</div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function AdminDashboardPage() {
-  const [rsvp, setRsvp] = useState<RsvpSummary | null>(null);
-  const [wedding, setWedding] = useState<WeddingDetails | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { data: wedding, isPending: weddingPending } = useWedding();
+  const { data: rsvp } = useRsvpSummary();
 
-  useEffect(() => {
-    Promise.all([
-      api.get('/admin/wedding').then(r => setWedding(r.data.data)),
-      api.get('/admin/guests/rsvp-summary').then(r => setRsvp(r.data.data)),
-    ]).catch(e => {
-      if (e?.response?.status !== 404) toast.error(getErrorMessage(e));
-    }).finally(() => setLoading(false));
-  }, []);
+  const pieData = rsvp
+    ? [
+        { name: 'Attending', value: rsvp.attending, color: RSVP_COLORS.attending },
+        { name: 'Declining', value: rsvp.declining, color: RSVP_COLORS.declining },
+        { name: 'Pending', value: rsvp.pending, color: RSVP_COLORS.pending },
+        { name: 'Maybe', value: rsvp.maybe, color: RSVP_COLORS.maybe },
+      ].filter((d) => d.value > 0)
+    : [];
 
-  const pieData = rsvp ? [
-    { name: 'Attending', value: rsvp.attending, color: RSVP_COLORS.attending },
-    { name: 'Declining', value: rsvp.declining, color: RSVP_COLORS.declining },
-    { name: 'Pending',   value: rsvp.pending,   color: RSVP_COLORS.pending },
-    { name: 'Maybe',     value: rsvp.maybe,     color: RSVP_COLORS.maybe },
-  ].filter(d => d.value > 0) : [];
+  const weddingDateFormatted = wedding?.weddingDate ? format(new Date(wedding.weddingDate), 'EEEE, MMMM d, yyyy') : null;
 
-  // Use date-fns format (locale-independent) instead of toLocaleDateString
-  const weddingDateFormatted = wedding?.weddingDate
-    ? format(new Date(wedding.weddingDate), 'EEEE, MMMM d, yyyy')
-    : null;
+  if (weddingPending) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-32 w-full" />
+      </div>
+    );
+  }
 
   return (
-    <div className="animate-fade-in">
-      <div className="page-header">
-        <h1 className="page-title">
+    <div className="animate-fade-in space-y-6">
+      <div>
+        <h1 className="font-heading text-2xl font-bold">
           {wedding ? `${wedding.brideName} & ${wedding.groomName}` : 'Your Dashboard'}
         </h1>
-        <p className="page-subtitle">
+        <p className="mt-1 text-sm text-muted-foreground">
           {weddingDateFormatted ? `Wedding on ${weddingDateFormatted}` : 'Set up your wedding page to get started'}
         </p>
       </div>
 
-      {!wedding && !loading && (
-        <div className="card" style={{ textAlign: 'center', padding: '40px', marginBottom: '24px' }}>
-          <div style={{ fontSize: '48px', marginBottom: '12px' }}>💍</div>
-          <h2 style={{ fontSize: '20px', fontWeight: 600, marginBottom: '8px' }}>Set Up Your Wedding Page</h2>
-          <p style={{ color: 'var(--color-text-secondary)', marginBottom: '20px' }}>Start by creating your wedding details to generate your invitation link.</p>
-          <Link href="/wedding/edit" className="btn btn-primary btn-lg">Get Started →</Link>
-        </div>
+      {!wedding && (
+        <Card>
+          <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
+            <div className="text-5xl">💍</div>
+            <h2 className="text-xl font-semibold">Set Up Your Wedding Page</h2>
+            <p className="max-w-sm text-sm text-muted-foreground">
+              Start by creating your wedding details to generate your invitation link.
+            </p>
+            <Button size="lg" asChild>
+              <Link href="/wedding/edit">Get Started →</Link>
+            </Button>
+          </CardContent>
+        </Card>
       )}
 
-      {/* RSVP Stat Cards */}
       {rsvp && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))', gap: '16px', marginBottom: '24px' }}>
-          {[
-            { label: 'Total Guests',      value: rsvp.totalGuests,             color: 'var(--color-accent)',   icon: <Users size={20} /> },
-            { label: 'Attending',         value: rsvp.attending,               color: '#22c55e',             icon: <UserCheck size={20} /> },
-            { label: 'Declining',         value: rsvp.declining,               color: '#ef4444',             icon: <UserX size={20} /> },
-            { label: 'Pending',           value: rsvp.pending,                 color: '#94a3b8',             icon: <Clock size={20} /> },
-            { label: 'Head Count',        value: rsvp.totalConfirmedHeadcount, color: 'var(--color-info)',   icon: <Hash size={20} /> },
-          ].map(c => (
-            <div key={c.label} className="stat-card">
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-                <span style={{ color: c.color }}>{c.icon}</span>
-              </div>
-              <div className="stat-value" style={{ color: c.color }}>{c.value}</div>
-              <div className="stat-label">{c.label}</div>
-            </div>
-          ))}
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          <StatCard label="Total Guests" value={rsvp.totalGuests} color="var(--color-primary)" icon={Users} />
+          <StatCard label="Attending" value={rsvp.attending} color={RSVP_COLORS.attending} icon={UserCheck} />
+          <StatCard label="Declining" value={rsvp.declining} color={RSVP_COLORS.declining} icon={UserX} />
+          <StatCard label="Pending" value={rsvp.pending} color={RSVP_COLORS.pending} icon={Clock} />
+          <StatCard label="Head Count" value={rsvp.totalConfirmedHeadcount} color="var(--color-info)" icon={Hash} />
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
-        {/* Countdown */}
+      <div className="grid gap-5 md:grid-cols-2">
         {wedding?.weddingDate && (
-          <div className="card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-              <CalendarDays size={18} style={{ color: 'var(--color-accent)' }} />
-              <h2 style={{ fontSize: '15px', fontWeight: 600 }}>Countdown</h2>
-            </div>
-            <Countdown date={wedding.weddingDate} />
-          </div>
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <CalendarDays className="size-4.5 text-primary" />
+                Countdown
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Countdown date={wedding.weddingDate} />
+            </CardContent>
+          </Card>
         )}
 
-        {/* Pie Chart */}
         {pieData.length > 0 && (
-          <div className="card">
-            <h2 style={{ fontSize: '15px', fontWeight: 600, marginBottom: '8px' }}>RSVP Breakdown</h2>
-            <div style={{ height: '160px' }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie data={pieData} dataKey="value" cx="50%" cy="50%" outerRadius={65} strokeWidth={0}>
-                    {pieData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
-                  </Pie>
-                  <Tooltip contentStyle={{ background: 'var(--color-surface-2)', border: '1px solid var(--color-border-2)', borderRadius: '8px', fontSize: '13px' }} />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-            <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginTop: '8px' }}>
-              {pieData.map(d => (
-                <div key={d.name} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--color-text-secondary)' }}>
-                  <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: d.color, flexShrink: 0 }} />
-                  {d.name} ({d.value})
-                </div>
-              ))}
-            </div>
-          </div>
+          <Card>
+            <CardHeader>
+              <CardTitle>RSVP Breakdown</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="h-40">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie data={pieData} dataKey="value" cx="50%" cy="50%" outerRadius={65} strokeWidth={0}>
+                      {pieData.map((entry) => (
+                        <Cell key={entry.name} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="mt-2 flex flex-wrap gap-3">
+                {pieData.map((d) => (
+                  <div key={d.name} className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <span className="size-2 shrink-0 rounded-full" style={{ background: d.color }} />
+                    {d.name} ({d.value})
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
         )}
       </div>
 
-      {/* Quick links */}
-      <div className="card" style={{ marginTop: '20px', display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-        <Link href="/wedding/edit" className="btn btn-secondary">✏️ Edit Wedding Page</Link>
-        <Link href="/guests" className="btn btn-secondary">👥 Manage Guests</Link>
-        <Link href="/guests?action=add" className="btn btn-primary">+ Add Guest</Link>
-      </div>
+      <Card>
+        <CardContent className="flex flex-wrap gap-3 p-5">
+          <Button variant="secondary" asChild>
+            <Link href="/wedding/edit">Edit Wedding Page</Link>
+          </Button>
+          <Button variant="secondary" asChild>
+            <Link href="/guests">Manage Guests</Link>
+          </Button>
+          <Button asChild>
+            <Link href="/guests?action=add">+ Add Guest</Link>
+          </Button>
+        </CardContent>
+      </Card>
     </div>
   );
 }

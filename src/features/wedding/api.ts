@@ -1,0 +1,55 @@
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from '@/lib/api-fetch';
+import type { WeddingDetails, RsvpSummary } from '@/lib/types';
+import type { UpsertWeddingInput, TimelineEvent } from './schema';
+
+const BASE = 'admin/wedding';
+
+/** yyyy-mm-dd (or already-ISO) -> a full ISO datetime string the backend's z.string().datetime() accepts. */
+function toIsoDateTime(value: string | null | undefined): string | undefined {
+  if (!value) return undefined;
+  if (value.includes('T')) return value;
+  return new Date(`${value}T00:00:00.000Z`).toISOString();
+}
+
+export async function getWedding(): Promise<WeddingDetails | null> {
+  try {
+    return await apiGet<WeddingDetails>(BASE);
+  } catch {
+    return null;
+  }
+}
+
+export function upsertWedding(input: UpsertWeddingInput): Promise<WeddingDetails> {
+  return apiPut<WeddingDetails>(BASE, {
+    ...input,
+    weddingDate: toIsoDateTime(input.weddingDate),
+    rsvpDeadline: toIsoDateTime(input.rsvpDeadline),
+  });
+}
+
+export function updateTimeline(timeline: TimelineEvent[]): Promise<WeddingDetails> {
+  return apiPatch<WeddingDetails>(`${BASE}/timeline`, { timeline });
+}
+
+export function togglePublish(): Promise<WeddingDetails> {
+  return apiPatch<WeddingDetails>(`${BASE}/publish`);
+}
+
+export function deleteGalleryPhoto(key: string): Promise<void> {
+  return apiDelete<void>(`${BASE}/gallery/${encodeURIComponent(key)}`);
+}
+
+export async function uploadPhoto(file: File, purpose: string): Promise<{ url: string }> {
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('purpose', purpose);
+  return apiPost<{ url: string }>(`${BASE}/upload`, formData);
+}
+
+export function deleteMusic(): Promise<void> {
+  return apiDelete<void>(`${BASE}/music`);
+}
+
+export function getRsvpSummary(): Promise<RsvpSummary | null> {
+  return apiGet<RsvpSummary>('admin/guests/rsvp-summary').catch(() => null);
+}

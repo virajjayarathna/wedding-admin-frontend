@@ -1,172 +1,161 @@
 'use client';
-import { useState } from 'react';
+
 import { useRouter } from 'next/navigation';
-import { ArrowLeft } from 'lucide-react';
-import api, { getErrorMessage } from '@/lib/api';
-import toast from 'react-hot-toast';
 import Link from 'next/link';
+import { Controller, useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { ArrowLeft } from 'lucide-react';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { PhoneInput } from '@/components/phone-input';
 import { CEREMONY_TYPE_LABELS, type CeremonyType } from '@/lib/types';
-import { validateEmail, normalizeEmail, validateSubscriptionRange } from '@/lib/validators';
-import PhoneInput, { validatePhoneInput } from '@/components/PhoneInput';
-import { DEFAULT_PHONE_COUNTRY_ISO2, toE164, findCountryByIso2, PHONE_COUNTRIES } from '@/lib/phone';
+import { createAdminSchema, type CreateAdminInput } from '@/features/admins/schema';
+import { useCreateAdmin } from '@/features/admins/hooks';
 
 const CEREMONY_OPTIONS: CeremonyType[] = ['WEDDING', 'HOME_COMING'];
 
-interface FormErrors {
-  email?: string;
-  phone?: string;
-  subscriptionEnd?: string;
+function toIsoDate(value: string | undefined): string | undefined {
+  return value ? new Date(`${value}T00:00:00.000Z`).toISOString() : undefined;
 }
 
 export default function NewAdminPage() {
   const router = useRouter();
-  const [loading, setLoading] = useState(false);
-  const [errors, setErrors] = useState<FormErrors>({});
-  const [form, setForm] = useState({
-    email: '', displayName: '', phoneCountry: DEFAULT_PHONE_COUNTRY_ISO2, phoneNational: '', temporaryPassword: '',
-    ceremonyType: 'WEDDING' as CeremonyType,
-    subscriptionStart: '', subscriptionEnd: '',
+  const createAdmin = useCreateAdmin();
+  const {
+    control,
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<CreateAdminInput>({
+    resolver: zodResolver(createAdminSchema),
+    defaultValues: { ceremonyType: 'WEDDING', phone: '' },
   });
 
-  const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
-
-  function validate(): FormErrors {
-    const next: FormErrors = {};
-    const emailResult = validateEmail(form.email);
-    if (!emailResult.valid) next.email = emailResult.error;
-
-    const phoneError = validatePhoneInput(form.phoneCountry, form.phoneNational, false);
-    if (phoneError) next.phone = phoneError;
-
-    const rangeResult = validateSubscriptionRange(form.subscriptionStart, form.subscriptionEnd);
-    if (!rangeResult.valid) next.subscriptionEnd = rangeResult.error;
-
-    return next;
-  }
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const validationErrors = validate();
-    setErrors(validationErrors);
-    if (Object.keys(validationErrors).length > 0) return;
-
-    setLoading(true);
-    try {
-      const country = findCountryByIso2(form.phoneCountry) ?? PHONE_COUNTRIES[0];
-      const payload = {
-        email: normalizeEmail(form.email),
-        displayName: form.displayName,
-        phone: form.phoneNational ? toE164(country, form.phoneNational) : undefined,
-        temporaryPassword: form.temporaryPassword,
-        ceremonyType: form.ceremonyType,
-        subscriptionStart: form.subscriptionStart ? new Date(form.subscriptionStart).toISOString() : undefined,
-        subscriptionEnd: form.subscriptionEnd ? new Date(form.subscriptionEnd).toISOString() : undefined,
-      };
-      await api.post('/superadmin/admins', payload);
-      toast.success('Admin account created!');
-      router.push('/superadmin/admins');
-    } catch (e) {
-      toast.error(getErrorMessage(e));
-    } finally {
-      setLoading(false);
-    }
+  function onSubmit(values: CreateAdminInput) {
+    createAdmin.mutate(
+      {
+        ...values,
+        phone: values.phone || undefined,
+        subscriptionStart: toIsoDate(values.subscriptionStart),
+        subscriptionEnd: toIsoDate(values.subscriptionEnd),
+      },
+      {
+        onSuccess: () => {
+          toast.success('Admin account created!');
+          router.push('/superadmin/admins');
+        },
+        onError: (error) => toast.error(error.message),
+      }
+    );
   }
 
   return (
-    <div className="animate-fade-in" style={{ maxWidth: '600px' }}>
-      <div style={{ marginBottom: '24px' }}>
-        <Link href="/superadmin/admins" className="btn btn-ghost btn-sm" style={{ marginBottom: '16px', paddingLeft: '0' }}>
-          <ArrowLeft size={16} /> Back to Admins
-        </Link>
-        <h1 className="page-title">Create New Admin</h1>
-        <p className="page-subtitle">Provision a new wedding couple account</p>
+    <div className="animate-fade-in max-w-xl">
+      <div className="mb-6">
+        <Button variant="ghost" size="sm" className="mb-3 -ml-2" asChild>
+          <Link href="/superadmin/admins">
+            <ArrowLeft className="size-4" />
+            Back to Admins
+          </Link>
+        </Button>
+        <h1 className="font-heading text-2xl font-bold">Create New Admin</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Provision a new wedding couple account</p>
       </div>
 
-      <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-        <div className="card">
-          <h2 style={{ fontSize: '15px', fontWeight: 600, marginBottom: '20px', color: 'var(--color-gold)' }}>Account Details</h2>
-          <div style={{ display: 'grid', gap: '16px' }}>
-            <div>
-              <label className="input-label">Display Name *</label>
-              <input id="new-admin-name" className="input" value={form.displayName} onChange={e => set('displayName', e.target.value)} required />
-            </div>
-            <div>
-              <label className="input-label">Email Address *</label>
-              <input
-                id="new-admin-email"
-                type="email"
-                className={`input ${errors.email ? 'input-error' : ''}`}
-                value={form.email}
-                onChange={e => { set('email', e.target.value); if (errors.email) setErrors(err => ({ ...err, email: undefined })); }}
-                onBlur={() => { const r = validateEmail(form.email); setErrors(err => ({ ...err, email: r.valid ? undefined : r.error })); }}
-                required
-              />
-              {errors.email && <p className="error-text">{errors.email}</p>}
-            </div>
-            <div>
-              <label className="input-label">Phone Number</label>
-              <PhoneInput
-                iso2={form.phoneCountry}
-                national={form.phoneNational}
-                onChange={(iso2, national) => {
-                  setForm(f => ({ ...f, phoneCountry: iso2, phoneNational: national }));
-                  if (errors.phone) setErrors(err => ({ ...err, phone: undefined }));
-                }}
-                error={errors.phone}
-              />
-            </div>
-            <div>
-              <label className="input-label">Temporary Password * (min. 8 characters)</label>
-              <input id="new-admin-password" type="text" className="input" value={form.temporaryPassword} onChange={e => set('temporaryPassword', e.target.value)} required minLength={8} />
-            </div>
-            <div>
-              <label className="input-label">Ceremony Type *</label>
-              <select id="new-admin-ceremony-type" className="input" value={form.ceremonyType} onChange={e => setForm(f => ({ ...f, ceremonyType: e.target.value as CeremonyType }))}>
-                {CEREMONY_OPTIONS.map(c => <option key={c} value={c}>{CEREMONY_TYPE_LABELS[c]}</option>)}
-              </select>
-            </div>
-          </div>
-        </div>
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-primary">Account Details</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <FieldGroup>
+              <Field data-invalid={!!errors.displayName}>
+                <FieldLabel htmlFor="displayName">Display Name *</FieldLabel>
+                <Input id="displayName" aria-invalid={!!errors.displayName} {...register('displayName')} />
+                <FieldError {...(errors.displayName ? { errors: [errors.displayName] } : {})} />
+              </Field>
 
-        <div className="card">
-          <h2 style={{ fontSize: '15px', fontWeight: 600, marginBottom: '20px', color: 'var(--color-gold)' }}>Subscription</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-            <div>
-              <label className="input-label">Start Date</label>
-              <input
-                id="new-admin-sub-start"
-                type="date"
-                className="input"
-                value={form.subscriptionStart}
-                onChange={e => {
-                  set('subscriptionStart', e.target.value);
-                  if (errors.subscriptionEnd) setErrors(err => ({ ...err, subscriptionEnd: undefined }));
-                }}
-              />
-            </div>
-            <div>
-              <label className="input-label">End Date</label>
-              <input
-                id="new-admin-sub-end"
-                type="date"
-                className={`input ${errors.subscriptionEnd ? 'input-error' : ''}`}
-                min={form.subscriptionStart || undefined}
-                value={form.subscriptionEnd}
-                onChange={e => {
-                  set('subscriptionEnd', e.target.value);
-                  if (errors.subscriptionEnd) setErrors(err => ({ ...err, subscriptionEnd: undefined }));
-                }}
-              />
-              {errors.subscriptionEnd && <p className="error-text">{errors.subscriptionEnd}</p>}
-            </div>
-          </div>
-        </div>
+              <Field data-invalid={!!errors.email}>
+                <FieldLabel htmlFor="email">Email Address *</FieldLabel>
+                <Input id="email" type="email" aria-invalid={!!errors.email} {...register('email')} />
+                <FieldError {...(errors.email ? { errors: [errors.email] } : {})} />
+              </Field>
 
-        <div style={{ display: 'flex', gap: '12px' }}>
-          <button id="create-admin-btn" type="submit" className="btn btn-primary btn-lg" disabled={loading}>
-            {loading ? 'Creating…' : 'Create Admin Account'}
-          </button>
-          <Link href="/superadmin/admins" className="btn btn-secondary btn-lg">Cancel</Link>
+              <Field data-invalid={!!errors.phone}>
+                <FieldLabel>Phone Number</FieldLabel>
+                <Controller
+                  control={control}
+                  name="phone"
+                  render={({ field }) => (
+                    <PhoneInput value={field.value ?? ''} onChange={field.onChange} aria-invalid={!!errors.phone} />
+                  )}
+                />
+                <FieldError {...(errors.phone ? { errors: [errors.phone] } : {})} />
+              </Field>
+
+              <Field data-invalid={!!errors.temporaryPassword}>
+                <FieldLabel htmlFor="temporaryPassword">Temporary Password * (min. 8 characters)</FieldLabel>
+                <Input id="temporaryPassword" aria-invalid={!!errors.temporaryPassword} {...register('temporaryPassword')} />
+                <FieldError {...(errors.temporaryPassword ? { errors: [errors.temporaryPassword] } : {})} />
+              </Field>
+
+              <Field>
+                <FieldLabel>Ceremony Type *</FieldLabel>
+                <Controller
+                  control={control}
+                  name="ceremonyType"
+                  render={({ field }) => (
+                    <Select value={field.value} onValueChange={field.onChange}>
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {CEREMONY_OPTIONS.map((c) => (
+                          <SelectItem key={c} value={c}>
+                            {/* c is the typed CeremonyType enum, not arbitrary input. */}
+                            {/* eslint-disable-next-line security/detect-object-injection */}
+                            {CEREMONY_TYPE_LABELS[c]}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  )}
+                />
+              </Field>
+            </FieldGroup>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-primary">Subscription</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 gap-4">
+              <Field>
+                <FieldLabel htmlFor="subscriptionStart">Start Date</FieldLabel>
+                <Input id="subscriptionStart" type="date" {...register('subscriptionStart')} />
+              </Field>
+              <Field data-invalid={!!errors.subscriptionEnd}>
+                <FieldLabel htmlFor="subscriptionEnd">End Date</FieldLabel>
+                <Input id="subscriptionEnd" type="date" aria-invalid={!!errors.subscriptionEnd} {...register('subscriptionEnd')} />
+                <FieldError {...(errors.subscriptionEnd ? { errors: [errors.subscriptionEnd] } : {})} />
+              </Field>
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="flex gap-3">
+          <Button type="submit" size="lg" disabled={createAdmin.isPending}>
+            {createAdmin.isPending ? 'Creating…' : 'Create Admin Account'}
+          </Button>
+          <Button type="button" variant="secondary" size="lg" asChild>
+            <Link href="/superadmin/admins">Cancel</Link>
+          </Button>
         </div>
       </form>
     </div>
