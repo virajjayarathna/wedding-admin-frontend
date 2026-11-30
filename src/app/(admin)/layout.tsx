@@ -2,10 +2,11 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { LayoutDashboard, Settings, Users, Heart, ExternalLink } from 'lucide-react';
+import { LayoutDashboard, Settings, Users, Heart, ExternalLink, KeyRound } from 'lucide-react';
 import { PortalShell } from '@/components/layout/portal-shell';
 import { useSession } from '@/features/auth/use-session';
 import { useWedding } from '@/features/wedding/hooks';
+import { ChangePasswordDialog } from '@/features/auth/change-password-dialog';
 
 const NAV = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -36,6 +37,16 @@ export default function AdminPortalLayout({ children }: { children: React.ReactN
       portalSubtitle="Admin Portal"
       nav={NAV}
       userEmail={session.data.email}
+      accountAction={
+        <ChangePasswordDialog
+          trigger={
+            <button className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-[13.5px] font-medium text-sidebar-foreground/70 transition-colors hover:bg-white/5 hover:text-sidebar-foreground">
+              <KeyRound className="size-4" />
+              Change Password
+            </button>
+          }
+        />
+      }
       loginRoute="/login"
       footerExtra={
         wedding?.weddingSlug ? (

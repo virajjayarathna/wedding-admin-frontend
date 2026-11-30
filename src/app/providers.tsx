@@ -14,9 +14,14 @@ function redirectToLogin() {
   window.location.href = onSuperAdminSide ? '/superadmin/login' : '/login';
 }
 
-function isLoginMutation(mutation?: Mutation<unknown, unknown, unknown>) {
+// Mutations whose own expected 401s (wrong credentials, wrong current
+// password) must not be swallowed by the global "401 = expired session"
+// redirect below — each renders its own error instead.
+const SELF_HANDLED_401_MUTATIONS = new Set(['login', 'change-password']);
+
+function isSelfHandled401Mutation(mutation?: Mutation<unknown, unknown, unknown>) {
   const key = mutation?.options.mutationKey;
-  return Array.isArray(key) && key[0] === 'auth' && key[1] === 'login';
+  return Array.isArray(key) && key[0] === 'auth' && SELF_HANDLED_401_MUTATIONS.has(key[1] as string);
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -38,7 +43,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
             // — it isn't a session that just expired, and the login form
             // needs to render that error itself rather than being redirected
             // away from before it can.
-            if (isLoginMutation(mutation)) return;
+            if (isSelfHandled401Mutation(mutation)) return;
             if (error instanceof ApiError && error.status === 401) {
               useAuthStore.getState().setUser(null);
               redirectToLogin();

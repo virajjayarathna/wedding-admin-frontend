@@ -30,3 +30,7 @@ export async function fetchSession(): Promise<AuthUser | null> {
   if (!response.ok || !data?.success) return null;
   return data.user as AuthUser;
 }
+
+export async function changePassword(input: { currentPassword: string; newPassword: string }): Promise<void> {
+  await postJson('/api/auth/change-password', input);
+}

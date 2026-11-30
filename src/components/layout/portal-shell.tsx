@@ -22,6 +22,7 @@ interface PortalShellProps {
   nav: PortalNavItem[];
   userEmail: string;
   footerExtra?: ReactNode;
+  accountAction?: ReactNode;
   loginRoute: string;
   children: ReactNode;
 }
@@ -34,6 +35,7 @@ export function PortalShell({
   nav,
   userEmail,
   footerExtra,
+  accountAction,
   loginRoute,
   children,
 }: PortalShellProps) {
@@ -89,6 +91,7 @@ export function PortalShell({
             <div className="text-[11px] text-sidebar-foreground/50">Signed in as</div>
             <div className="truncate text-xs text-sidebar-foreground/80">{userEmail}</div>
           </div>
+          {accountAction}
           <button
             onClick={handleLogout}
             disabled={logout.isPending}

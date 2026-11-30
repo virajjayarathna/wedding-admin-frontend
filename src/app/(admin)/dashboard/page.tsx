@@ -2,13 +2,16 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Users, UserCheck, UserX, Clock, Hash, CalendarDays, type LucideIcon } from 'lucide-react';
+import { Users, UserCheck, UserX, Clock, Hash, CalendarDays, ShieldAlert, type LucideIcon } from 'lucide-react';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Alert, AlertTitle, AlertDescription, AlertAction } from '@/components/ui/alert';
 import { useWedding, useRsvpSummary } from '@/features/wedding/hooks';
+import { useAuthStore } from '@/features/auth/store';
+import { ChangePasswordDialog } from '@/features/auth/change-password-dialog';
 
 function Countdown({ date }: { date: string }) {
   const [parts, setParts] = useState<{ days: number; hrs: number; min: number; sec: number } | null>(null);
@@ -69,6 +72,7 @@ function StatCard({ label, value, color, icon: Icon }: { label: string; value: n
 export default function AdminDashboardPage() {
   const { data: wedding, isPending: weddingPending } = useWedding();
   const { data: rsvp } = useRsvpSummary();
+  const mustChangePassword = useAuthStore((state) => state.user?.mustChangePassword);
 
   const pieData = rsvp
     ? [
@@ -92,6 +96,19 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="animate-fade-in space-y-6">
+      {mustChangePassword && (
+        <Alert>
+          <ShieldAlert />
+          <AlertTitle>Please change your password</AlertTitle>
+          <AlertDescription>
+            You&apos;re signing in with a temporary password. Set a new one to keep your account secure.
+          </AlertDescription>
+          <AlertAction>
+            <ChangePasswordDialog trigger={<Button size="sm">Change Password</Button>} />
+          </AlertAction>
+        </Alert>
+      )}
+
       <div>
         <h1 className="font-heading text-2xl font-bold">
           {wedding ? `${wedding.brideName} & ${wedding.groomName}` : 'Your Dashboard'}

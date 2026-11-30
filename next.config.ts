@@ -30,6 +30,10 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
+  // Dev-only on-screen route indicator — the "N" badge that otherwise sits
+  // bottom-left, overlapping the sidebar's Sign Out button. Never rendered
+  // outside `next dev`.
+  devIndicators: false,
   async headers() {
     return [{ source: '/:path*', headers: SECURITY_HEADERS }];
   },
