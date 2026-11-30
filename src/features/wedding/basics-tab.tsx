@@ -18,12 +18,12 @@ export function BasicsTab() {
         <div className="grid grid-cols-2 gap-3.5">
           <Field data-invalid={!!errors.brideName}>
             <FieldLabel htmlFor="brideName">Bride&apos;s Name *</FieldLabel>
-            <Input id="brideName" placeholder="Hiruni" aria-invalid={!!errors.brideName} {...register('brideName')} />
+            <Input id="brideName" aria-invalid={!!errors.brideName} {...register('brideName')} />
             <FieldError {...(errors.brideName ? { errors: [errors.brideName] } : {})} />
           </Field>
           <Field data-invalid={!!errors.groomName}>
             <FieldLabel htmlFor="groomName">Groom&apos;s Name *</FieldLabel>
-            <Input id="groomName" placeholder="Lakshitha" aria-invalid={!!errors.groomName} {...register('groomName')} />
+            <Input id="groomName" aria-invalid={!!errors.groomName} {...register('groomName')} />
             <FieldError {...(errors.groomName ? { errors: [errors.groomName] } : {})} />
           </Field>
         </div>
@@ -41,7 +41,6 @@ export function BasicsTab() {
               <Input
                 id="weddingSlug"
                 className="pl-5"
-                placeholder="hiruni-lakshitha-2025"
                 aria-invalid={!!errors.weddingSlug}
                 {...register('weddingSlug', {
                   onChange: (e) => {
@@ -57,11 +56,11 @@ export function BasicsTab() {
         <div className="grid grid-cols-2 gap-3.5">
           <Field>
             <FieldLabel htmlFor="bridePhone">Bride&apos;s Phone</FieldLabel>
-            <Input id="bridePhone" type="tel" placeholder="+94771234567" {...register('bridePhone')} />
+            <Input id="bridePhone" type="tel" {...register('bridePhone')} />
           </Field>
           <Field>
             <FieldLabel htmlFor="groomPhone">Groom&apos;s Phone</FieldLabel>
-            <Input id="groomPhone" type="tel" placeholder="+94771234567" {...register('groomPhone')} />
+            <Input id="groomPhone" type="tel" {...register('groomPhone')} />
           </Field>
         </div>
 

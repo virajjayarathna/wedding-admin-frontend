@@ -86,22 +86,22 @@ export function PdfTab() {
       <div className="grid grid-cols-2 gap-3.5">
         <Field data-invalid={!!errors.brideFatherName}>
           <FieldLabel htmlFor="brideFatherName">Bride&apos;s Father&apos;s Name</FieldLabel>
-          <Input id="brideFatherName" placeholder="Shirantha Dasanayake" {...register('brideFatherName')} />
+          <Input id="brideFatherName" {...register('brideFatherName')} />
         </Field>
         <Field>
           <FieldLabel htmlFor="brideFatherPhone">Bride&apos;s Father&apos;s Phone</FieldLabel>
-          <Input id="brideFatherPhone" type="tel" placeholder="0773460699" {...register('brideFatherPhone')} />
+          <Input id="brideFatherPhone" type="tel" {...register('brideFatherPhone')} />
         </Field>
       </div>
 
       <div className="grid grid-cols-2 gap-3.5">
         <Field>
           <FieldLabel htmlFor="groomFatherName">Groom&apos;s Father&apos;s Name</FieldLabel>
-          <Input id="groomFatherName" placeholder="J.M Jayarathna" {...register('groomFatherName')} />
+          <Input id="groomFatherName" {...register('groomFatherName')} />
         </Field>
         <Field>
           <FieldLabel htmlFor="groomFatherPhone">Groom&apos;s Father&apos;s Phone</FieldLabel>
-          <Input id="groomFatherPhone" type="tel" placeholder="0779831707" {...register('groomFatherPhone')} />
+          <Input id="groomFatherPhone" type="tel" {...register('groomFatherPhone')} />
         </Field>
       </div>
 

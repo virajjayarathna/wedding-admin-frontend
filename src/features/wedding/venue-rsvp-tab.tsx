@@ -25,11 +25,11 @@ export function VenueRsvpTab() {
         <div className="grid gap-4">
           <Field>
             <FieldLabel htmlFor="venueName">Venue Name</FieldLabel>
-            <Input id="venueName" placeholder="The Grand Ballroom" {...register('venueName')} />
+            <Input id="venueName" {...register('venueName')} />
           </Field>
           <Field>
             <FieldLabel htmlFor="venueAddress">Venue Address</FieldLabel>
-            <Textarea id="venueAddress" rows={3} placeholder="123 Main Street, Colombo 03, Sri Lanka" {...register('venueAddress')} />
+            <Textarea id="venueAddress" rows={3} {...register('venueAddress')} />
           </Field>
           <Field>
             <FieldLabel htmlFor="venueMapsUrl">Google Maps Link</FieldLabel>
