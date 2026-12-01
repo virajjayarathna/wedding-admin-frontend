@@ -32,13 +32,14 @@ export function PhotoUploadZone({
   onClear,
   accept = 'image/jpeg,image/png,image/webp',
 }: PhotoUploadZoneProps) {
-  const [broken, setBroken] = useState(false);
-  const hasPhoto = !!src && !broken;
+  // Remember which URL failed, not just "something failed": a later src
+  // (the server's resized copy, a retry) must get its own chance to load.
+  const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
+  const hasPhoto = !!src && src !== brokenSrc;
 
   function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (file) {
-      setBroken(false);
       onUpload(file);
     }
     e.target.value = '';
@@ -70,7 +71,7 @@ export function PhotoUploadZone({
       {hasPhoto ? (
         <div className="relative overflow-hidden rounded-lg" style={{ aspectRatio }}>
           {/* eslint-disable-next-line @next/next/no-img-element -- remote/blob preview URL, not optimizable by next/image */}
-          <img src={src} alt={label} onError={() => setBroken(true)} className="block size-full object-cover" />
+          <img src={src} alt={label} onError={() => setBrokenSrc(src ?? null)} className="block size-full object-cover" />
           <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/55 to-transparent p-3.5">
             <span className="flex items-center gap-1.5 text-[11px] text-white/85">
               <CheckCircle className="size-3" />
