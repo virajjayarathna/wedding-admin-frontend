@@ -10,7 +10,10 @@ import { getSessionToken, verifySessionToken, clearSessionCookie } from '@/lib/s
 const HOP_BY_HOP_REQUEST_HEADERS = new Set(['host', 'cookie', 'content-length', 'connection']);
 
 async function handle(request: NextRequest, path: string[]): Promise<Response> {
-  const joined = path.join('/');
+  // Next hands us decoded segments; re-encode each one so a "/" that was
+  // sent encoded (%2F) inside a segment stays inside it instead of
+  // silently becoming a path separator on the way to the backend.
+  const joined = path.map((segment) => encodeURIComponent(segment)).join('/');
   if (joined.startsWith('auth/')) {
     return NextResponse.json({ success: false, message: 'Not found.' }, { status: 404 });
   }

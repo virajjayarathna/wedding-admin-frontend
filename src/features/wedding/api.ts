@@ -36,7 +36,9 @@ export function togglePublish(): Promise<WeddingDetails> {
 }
 
 export function deleteGalleryPhoto(key: string): Promise<void> {
-  return apiDelete<void>(`${BASE}/gallery/${encodeURIComponent(key)}`);
+  // Query param, not a path segment: the key contains "/" and an encoded
+  // %2F does not survive every hop (the BFF proxy, some reverse proxies).
+  return apiDelete<void>(`${BASE}/gallery?key=${encodeURIComponent(key)}`);
 }
 
 export async function uploadPhoto(file: File, purpose: string): Promise<{ url: string }> {

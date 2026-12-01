@@ -85,24 +85,27 @@ export function MediaTab() {
     const blobUrl = URL.createObjectURL(file);
     setLocalPreviews((p) => ({ ...p, [slot]: blobUrl }));
     markPending(slot, 1);
-    uploadPhoto.mutate(
-      { file, purpose: slot },
-      {
-        onSuccess: () => toast.success('Photo uploaded!'),
-        onError: (error) => toast.error(error.message),
-        onSettled: () => {
-          markPending(slot, -1);
-          // …then drop it, so the slot shows what the server stored: cover
-          // and hero are cropped/resized there (2400×1350, 2000×1330), and
-          // the original file isn't what guests will see. useUploadPhoto has
-          // already refetched the wedding by the time this runs.
-          // slot is one of the fixed 'cover' | 'hero' | 'share' literals.
-          // eslint-disable-next-line security/detect-object-injection
-          setLocalPreviews((p) => (p[slot] === blobUrl ? { ...p, [slot]: undefined } : p));
-          URL.revokeObjectURL(blobUrl);
-        },
-      }
-    );
+    // mutateAsync, not mutate: mutate() only runs the per-call callbacks of
+    // the *latest* call, so overlapping uploads (cover + hero, several
+    // gallery photos) left earlier ones' onSettled unrun and the slot stuck
+    // on "Uploading…". Each mutateAsync promise settles on its own.
+    uploadPhoto
+      .mutateAsync({ file, purpose: slot })
+      .then(
+        () => toast.success('Photo uploaded!'),
+        (error: Error) => toast.error(error.message)
+      )
+      .finally(() => {
+        markPending(slot, -1);
+        // …then drop it, so the slot shows what the server stored: cover
+        // and hero are cropped/resized there (2400×1350, 2000×1330), and
+        // the original file isn't what guests will see. useUploadPhoto has
+        // already refetched the wedding by the time this runs.
+        // slot is one of the fixed 'cover' | 'hero' | 'share' literals.
+        // eslint-disable-next-line security/detect-object-injection
+        setLocalPreviews((p) => (p[slot] === blobUrl ? { ...p, [slot]: undefined } : p));
+        URL.revokeObjectURL(blobUrl);
+      });
   }
 
   function handleClear(slot: 'cover' | 'hero' | 'share') {
@@ -133,16 +136,37 @@ export function MediaTab() {
     /* keep the raw value */
   }
 
+  /**
+   * One at a time, in the order picked, so the gallery keeps that order.
+   * Each file counts down on its own, so the button always returns from
+   * "Uploading…" — even when some files fail.
+   */
+  async function handleGalleryUpload(files: File[]) {
+    if (files.length === 0) return;
+    setPending((p) => ({ ...p, gallery: p.gallery + files.length }));
+    let added = 0;
+    for (const file of files) {
+      try {
+        await uploadPhoto.mutateAsync({ file, purpose: 'gallery' });
+        added++;
+      } catch (error) {
+        toast.error(`${file.name}: ${error instanceof Error ? error.message : 'Upload failed.'}`);
+      } finally {
+        markPending('gallery', -1);
+      }
+    }
+    if (added > 0) toast.success(added === 1 ? 'Photo added to the gallery.' : `${added} photos added to the gallery.`);
+  }
+
   function handleAudioUpload(file: File) {
     markPending('audio', 1);
-    uploadPhoto.mutate(
-      { file, purpose: 'audio' },
-      {
-        onSuccess: () => toast.success('Audio uploaded!'),
-        onError: (error) => toast.error(error.message),
-        onSettled: () => markPending('audio', -1),
-      }
-    );
+    uploadPhoto
+      .mutateAsync({ file, purpose: 'audio' })
+      .then(
+        () => toast.success('Audio uploaded!'),
+        (error: Error) => toast.error(error.message)
+      )
+      .finally(() => markPending('audio', -1));
   }
 
   return (
@@ -395,13 +419,7 @@ export function MediaTab() {
                   // reading it afterwards uploaded nothing.
                   const files = Array.from(e.target.files ?? []);
                   e.target.value = '';
-                  files.forEach((file) => {
-                    markPending('gallery', 1);
-                    uploadPhoto.mutate(
-                      { file, purpose: 'gallery' },
-                      { onError: (error) => toast.error(error.message), onSettled: () => markPending('gallery', -1) }
-                    );
-                  });
+                  void handleGalleryUpload(files);
                 }}
               />
             </label>
@@ -416,10 +434,12 @@ export function MediaTab() {
                 <img src={url} alt={`Gallery photo ${i + 1}`} className="size-full object-cover" />
                 <button
                   type="button"
+                  aria-label={`Remove gallery photo ${i + 1}`}
                   onClick={() =>
-                    deleteGalleryPhoto.mutate(extractMediaKey(url), {
-                      onError: (error) => toast.error(error.message),
-                    })
+                    // mutateAsync so every click reports its own failure (see handleUpload).
+                    deleteGalleryPhoto
+                      .mutateAsync(extractMediaKey(url))
+                      .catch((error: Error) => toast.error(error.message))
                   }
                   className="absolute top-1 right-1 flex size-6 items-center justify-center rounded-full bg-black/60 text-white"
                 >
