@@ -8,60 +8,34 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { PhotoUploadZone } from './photo-upload-zone';
+import { PhotoCropDialog, type CropSource } from './photo-crop-dialog';
+import { CROP_TARGETS } from './crop-image';
 import { useWedding, useUploadPhoto, useDeleteGalleryPhoto, useDeleteMusic } from './hooks';
 import type { UpsertWeddingInput } from './schema';
 
-const SHARE_W = 1200;
-const SHARE_H = 630;
-const SHARE_MAX_BYTES = 300 * 1024;
-
-function loadImageFile(file: File): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new window.Image();
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      resolve(img);
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("That file couldn't be read as an image."));
-    };
-    img.src = url;
-  });
-}
-
 /**
- * Centre-crop `file` to 1200x630 and re-encode as JPEG, stepping the quality
- * down until it fits under SHARE_MAX_BYTES — WhatsApp/Facebook/Viber drop
- * oversized or oddly-shaped og:image files, so the stored file must already
- * be something those scrapers will accept.
+ * Every uploaded URL is served through the backend's /v1/media/{key} proxy
+ * (see S3StorageAdapter.buildPublicUrl) — the key is whatever comes after
+ * that prefix, not just the filename, so a naive "last path segment" grab
+ * drops the assets/weddings/{adminId}/gallery/ part and deletes the wrong
+ * object (or nothing, on a 404).
  */
-async function normaliseSharePreview(file: File): Promise<File> {
-  const img = await loadImageFile(file);
-  const canvas = document.createElement('canvas');
-  canvas.width = SHARE_W;
-  canvas.height = SHARE_H;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return file;
-
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, SHARE_W, SHARE_H);
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-
-  const scale = Math.max(SHARE_W / img.naturalWidth, SHARE_H / img.naturalHeight);
-  const drawW = img.naturalWidth * scale;
-  const drawH = img.naturalHeight * scale;
-  ctx.drawImage(img, (SHARE_W - drawW) / 2, (SHARE_H - drawH) / 2, drawW, drawH);
-
-  let blob: Blob | null = null;
-  for (let quality = 0.88; quality >= 0.5; quality -= 0.08) {
-    blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
-    if (!blob || blob.size <= SHARE_MAX_BYTES) break;
+function extractMediaKey(url: string): string {
+  try {
+    const path = new URL(url).pathname.replace(/^\/+/, '');
+    return path.startsWith('v1/media/') ? path.slice('v1/media/'.length) : path;
+  } catch {
+    return url.substring(url.lastIndexOf('/') + 1);
   }
-  return blob ? new File([blob], 'link-preview.jpg', { type: 'image/jpeg', lastModified: Date.now() }) : file;
 }
+
+type CropSlot = keyof typeof CROP_TARGETS;
+
+const CROP_TITLES: Record<CropSlot, string> = {
+  cover: 'Frame your cover photo',
+  hero: 'Frame your hero photo',
+  share: 'Frame your link preview',
+};
 
 export function MediaTab() {
   const { control, watch } = useFormContext<UpsertWeddingInput>();
@@ -72,6 +46,32 @@ export function MediaTab() {
 
   const [localPreviews, setLocalPreviews] = useState<Partial<Record<'cover' | 'hero' | 'share', string>>>({});
   const [cleared, setCleared] = useState<Partial<Record<'cover' | 'hero' | 'share', boolean>>>({});
+  // Cover, hero and link-preview picks go through the crop dialog before uploading.
+  const [cropping, setCropping] = useState<({ slot: CropSlot } & CropSource) | null>(null);
+
+  function startCrop(slot: CropSlot, file: File) {
+    setCropping({ slot, src: URL.createObjectURL(file), fileName: file.name });
+  }
+
+  function endCrop() {
+    if (cropping) URL.revokeObjectURL(cropping.src);
+    setCropping(null);
+  }
+  // Per-slot in-flight counts — uploadPhoto is one shared mutation, so its own
+  // isPending can't tell "hero is uploading" from "cover is uploading"; this
+  // locks only the slot that's actually busy (a count, not a bool, since the
+  // gallery can have several uploads running at once).
+  const [pending, setPending] = useState<Record<'cover' | 'hero' | 'share' | 'gallery' | 'audio', number>>({
+    cover: 0,
+    hero: 0,
+    share: 0,
+    gallery: 0,
+    audio: 0,
+  });
+
+  function markPending(slot: keyof typeof pending, delta: 1 | -1) {
+    setPending((p) => ({ ...p, [slot]: Math.max(0, p[slot] + delta) }));
+  }
 
   const brideName = watch('brideName');
   const groomName = watch('groomName');
@@ -81,20 +81,28 @@ export function MediaTab() {
 
   function handleUpload(slot: 'cover' | 'hero' | 'share', file: File) {
     setCleared((c) => ({ ...c, [slot]: false }));
-    setLocalPreviews((p) => ({ ...p, [slot]: URL.createObjectURL(file) }));
+    // Instant preview of the picked file while it uploads…
+    const blobUrl = URL.createObjectURL(file);
+    setLocalPreviews((p) => ({ ...p, [slot]: blobUrl }));
+    markPending(slot, 1);
     uploadPhoto.mutate(
       { file, purpose: slot },
-      { onSuccess: () => toast.success('Photo uploaded!'), onError: (error) => toast.error(error.message) }
+      {
+        onSuccess: () => toast.success('Photo uploaded!'),
+        onError: (error) => toast.error(error.message),
+        onSettled: () => {
+          markPending(slot, -1);
+          // …then drop it, so the slot shows what the server stored: cover
+          // and hero are cropped/resized there (2400×1350, 2000×1330), and
+          // the original file isn't what guests will see. useUploadPhoto has
+          // already refetched the wedding by the time this runs.
+          // slot is one of the fixed 'cover' | 'hero' | 'share' literals.
+          // eslint-disable-next-line security/detect-object-injection
+          setLocalPreviews((p) => (p[slot] === blobUrl ? { ...p, [slot]: undefined } : p));
+          URL.revokeObjectURL(blobUrl);
+        },
+      }
     );
-  }
-
-  async function handleShareUpload(file: File) {
-    try {
-      const normalised = await normaliseSharePreview(file);
-      handleUpload('share', normalised);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not process that image.');
-    }
   }
 
   function handleClear(slot: 'cover' | 'hero' | 'share') {
@@ -126,35 +134,47 @@ export function MediaTab() {
   }
 
   function handleAudioUpload(file: File) {
+    markPending('audio', 1);
     uploadPhoto.mutate(
       { file, purpose: 'audio' },
       {
         onSuccess: () => toast.success('Audio uploaded!'),
         onError: (error) => toast.error(error.message),
+        onSettled: () => markPending('audio', -1),
       }
     );
   }
 
   return (
     <div className="flex flex-col gap-6">
+      <PhotoCropDialog
+        source={cropping}
+        title={CROP_TITLES[cropping?.slot ?? 'cover']}
+        target={CROP_TARGETS[cropping?.slot ?? 'cover']}
+        onCancel={endCrop}
+        onConfirm={(cropped) => {
+          if (cropping) handleUpload(cropping.slot, cropped);
+          endCrop();
+        }}
+      />
       <PhotoUploadZone
         label="Cover Photo"
         hint="Main banner image"
-        dimHint="Recommended: 2400 × 1350 px (16:9) — looks sharp on all screens"
+        dimHint="Any JPG, PNG or WebP — you choose the framing, saved at 2400 × 1350 (16:9)"
         aspectRatio="16 / 9"
         src={coverSrc}
-        uploading={uploadPhoto.isPending}
-        onUpload={(f) => handleUpload('cover', f)}
+        uploading={pending.cover > 0}
+        onUpload={(f) => startCrop('cover', f)}
         onClear={() => handleClear('cover')}
       />
       <PhotoUploadZone
         label="Hero Photo"
         hint="Background behind couple names"
-        dimHint="Recommended: 2000 × 1330 px (3:2) — will auto-crop for mobile"
+        dimHint="Any JPG, PNG or WebP — you choose the framing, saved at 2000 × 1330 (3:2)"
         aspectRatio="3 / 2"
         src={heroSrc}
-        uploading={uploadPhoto.isPending}
-        onUpload={(f) => handleUpload('hero', f)}
+        uploading={pending.hero > 0}
+        onUpload={(f) => startCrop('hero', f)}
         onClear={() => handleClear('hero')}
       />
 
@@ -169,18 +189,19 @@ export function MediaTab() {
           </div>
           {shareSrc && (
             <div className="flex shrink-0 gap-2">
-              <Button variant="secondary" size="sm" disabled={uploadPhoto.isPending} asChild>
+              <Button variant="secondary" size="sm" disabled={pending.share > 0} asChild>
                 <label className="cursor-pointer">
                   <Upload className="size-3.5" />
-                  Replace
+                  {pending.share > 0 ? 'Uploading…' : 'Replace'}
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
                     className="hidden"
+                    disabled={pending.share > 0}
                     onChange={(e) => {
                       const f = e.target.files?.[0];
                       e.target.value = '';
-                      if (f) handleShareUpload(f);
+                      if (f) startCrop('share', f);
                     }}
                   />
                 </label>
@@ -198,9 +219,14 @@ export function MediaTab() {
               <div className="relative overflow-hidden rounded-lg border" style={{ aspectRatio: '1200 / 630' }}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- remote/blob preview URL */}
                 <img src={shareSrc} alt="Link preview" className="block size-full object-cover" />
+                {pending.share > 0 && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/40 text-[12px] font-medium text-white">
+                    Uploading…
+                  </div>
+                )}
               </div>
             ) : (
-              <label className="block cursor-pointer">
+              <label className={pending.share > 0 ? 'block cursor-not-allowed' : 'block cursor-pointer'}>
                 <div
                   className="flex flex-col items-center justify-center gap-2.5 rounded-lg border-2 border-dashed border-input bg-muted text-muted-foreground"
                   style={{ aspectRatio: '1200 / 630' }}
@@ -209,18 +235,21 @@ export function MediaTab() {
                     <Upload className="size-5 opacity-50" />
                   </div>
                   <div className="px-4 text-center">
-                    <p className="text-[13px] font-medium">Click to upload a preview image</p>
-                    <p className="text-[11px] opacity-60">Any JPG, PNG or WebP — cropped to 1200 × 630 automatically</p>
+                    <p className="text-[13px] font-medium">
+                      {pending.share > 0 ? 'Uploading…' : 'Click to upload a preview image'}
+                    </p>
+                    <p className="text-[11px] opacity-60">Any JPG, PNG or WebP — you choose the framing, saved at 1200 × 630</p>
                   </div>
                 </div>
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   className="hidden"
+                  disabled={pending.share > 0}
                   onChange={(e) => {
                     const f = e.target.files?.[0];
                     e.target.value = '';
-                    if (f) handleShareUpload(f);
+                    if (f) startCrop('share', f);
                   }}
                 />
               </label>
@@ -310,14 +339,15 @@ export function MediaTab() {
                 </Button>
               </>
             ) : (
-              <Button variant="secondary" asChild>
+              <Button variant="secondary" disabled={pending.audio > 0} asChild>
                 <label className="cursor-pointer">
                   <Upload className="size-4" />
-                  Select MP3 File
+                  {pending.audio > 0 ? 'Uploading…' : 'Select MP3 File'}
                   <input
                     type="file"
                     accept="audio/mpeg,audio/ogg"
                     className="hidden"
+                    disabled={pending.audio > 0}
                     onChange={(e) => {
                       const f = e.target.files?.[0];
                       e.target.value = '';
@@ -349,25 +379,29 @@ export function MediaTab() {
             <h2 className="text-[15px] font-semibold">Love Story Gallery</h2>
             <p className="mt-0.5 text-xs text-muted-foreground">Upload photos for the flip-book gallery</p>
           </div>
-          <Button variant="secondary" size="sm" disabled={uploadPhoto.isPending} asChild>
+          <Button variant="secondary" size="sm" disabled={pending.gallery > 0} asChild>
             <label className="cursor-pointer">
               <Upload className="size-3.5" />
-              Add Photos
+              {pending.gallery > 0 ? 'Uploading…' : 'Add Photos'}
               <input
                 type="file"
                 multiple
                 accept="image/jpeg,image/png,image/webp"
                 className="hidden"
+                disabled={pending.gallery > 0}
                 onChange={(e) => {
-                  const files = e.target.files;
+                  // Copy first: input.files is live, so clearing the value
+                  // (to allow re-picking the same files) empties it too —
+                  // reading it afterwards uploaded nothing.
+                  const files = Array.from(e.target.files ?? []);
                   e.target.value = '';
-                  if (!files) return;
-                  Array.from(files).forEach((file) =>
+                  files.forEach((file) => {
+                    markPending('gallery', 1);
                     uploadPhoto.mutate(
                       { file, purpose: 'gallery' },
-                      { onError: (error) => toast.error(error.message) }
-                    )
-                  );
+                      { onError: (error) => toast.error(error.message), onSettled: () => markPending('gallery', -1) }
+                    );
+                  });
                 }}
               />
             </label>
@@ -383,7 +417,7 @@ export function MediaTab() {
                 <button
                   type="button"
                   onClick={() =>
-                    deleteGalleryPhoto.mutate(url.split('.com/')[1] || url.substring(url.lastIndexOf('/') + 1), {
+                    deleteGalleryPhoto.mutate(extractMediaKey(url), {
                       onError: (error) => toast.error(error.message),
                     })
                   }
