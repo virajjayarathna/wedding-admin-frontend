@@ -53,3 +53,13 @@ export function deleteMusic(): Promise<void> {
 export function getRsvpSummary(): Promise<RsvpSummary | null> {
   return apiGet<RsvpSummary>('admin/guests/rsvp-summary').catch(() => null);
 }
+
+export interface PreviewToken {
+  token: string;
+  expiresAt: string;
+}
+
+/** Short-lived signed token that opens the invite page even while unpublished. */
+export function getPreviewToken(): Promise<PreviewToken> {
+  return apiGet<PreviewToken>(`${BASE}/preview-token`);
+}

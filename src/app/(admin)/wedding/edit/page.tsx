@@ -11,7 +11,13 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { WeddingDetails } from '@/lib/types';
 import { upsertWeddingSchema, type UpsertWeddingInput } from '@/features/wedding/schema';
-import { useWedding, useUpsertWedding, useTogglePublish } from '@/features/wedding/hooks';
+import {
+  useWedding,
+  useUpsertWedding,
+  useTogglePublish,
+  usePreviewUrl,
+  publicInviteUrl,
+} from '@/features/wedding/hooks';
 import { BasicsTab } from '@/features/wedding/basics-tab';
 import { PdfTab } from '@/features/wedding/pdf-tab';
 import { MediaTab } from '@/features/wedding/media-tab';
@@ -105,6 +111,7 @@ function WeddingEditorContent() {
   const { data: wedding, isPending } = useWedding();
   const upsertWedding = useUpsertWedding();
   const togglePublish = useTogglePublish();
+  const previewUrl = usePreviewUrl(!!wedding);
 
   const methods = useForm<UpsertWeddingInput>({
     resolver: zodResolver(upsertWeddingSchema),
@@ -165,8 +172,6 @@ function WeddingEditorContent() {
     );
   }
 
-  const guestBaseUrl = process.env.NEXT_PUBLIC_GUEST_BASE_URL || 'http://localhost:3001';
-
   return (
     <FormProvider {...methods}>
       <div className="animate-fade-in">
@@ -176,9 +181,9 @@ function WeddingEditorContent() {
             <p className="mt-1 text-sm text-muted-foreground">Customize your wedding invitation page</p>
           </div>
           <div className="flex items-center gap-2.5">
-            {wedding && (
+            {wedding && previewUrl && (
               <Button variant="ghost" size="sm" asChild>
-                <a href={`${guestBaseUrl}/invite/${wedding.weddingSlug}`} target="_blank" rel="noopener noreferrer">
+                <a href={previewUrl} target="_blank" rel="noopener noreferrer">
                   Preview →
                 </a>
               </Button>
@@ -211,17 +216,19 @@ function WeddingEditorContent() {
 
         {wedding?.weddingSlug && (
           <div className="mb-5 rounded-lg border bg-card p-3.5 text-[13px] leading-relaxed text-muted-foreground">
-            💡 <strong className="text-foreground">Tip:</strong> This is your <strong className="text-foreground">preview link</strong>. To
-            invite guests, go to the{' '}
+            💡 <strong className="text-foreground">Tip:</strong> <strong className="text-foreground">Preview</strong> opens a private link
+            that shows your page even before you publish. It only lasts 2 hours, so don&apos;t share it. To invite guests, go to the{' '}
             <a href="/guests" className="text-primary underline">
               Guests
             </a>{' '}
             tab to generate unique RSVP links.
             <br />
-            🔗 Preview link:{' '}
-            <code className="ml-1.5 font-medium text-primary">
-              {guestBaseUrl}/invite/{wedding.weddingSlug}
-            </code>
+            🔗 Public link:{' '}
+            {wedding.isPublished ? (
+              <code className="ml-1.5 font-medium text-primary">{publicInviteUrl(wedding.weddingSlug)}</code>
+            ) : (
+              <span className="ml-1.5">available once you publish</span>
+            )}
           </div>
         )}
 

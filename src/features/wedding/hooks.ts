@@ -60,3 +60,29 @@ export function useDeleteMusic() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: weddingKey }),
   });
 }
+
+const GUEST_BASE_URL = process.env.NEXT_PUBLIC_GUEST_BASE_URL || 'http://localhost:3001';
+
+// Tokens live 2h on the backend; refreshing every 30 min keeps the link
+// valid for at least 90 min after any click.
+const PREVIEW_TOKEN_REFRESH_MS = 30 * 60 * 1000;
+
+/**
+ * Private preview URL for the admin's own invite page. Signed and
+ * short-lived, so it works before publishing — unlike the public
+ * `/invite/<slug>` link, which only resolves once the wedding is published.
+ */
+export function usePreviewUrl(enabled: boolean): string | null {
+  const { data } = useQuery({
+    queryKey: ['wedding-preview-token'],
+    queryFn: api.getPreviewToken,
+    enabled,
+    staleTime: PREVIEW_TOKEN_REFRESH_MS,
+    refetchInterval: PREVIEW_TOKEN_REFRESH_MS,
+  });
+  return data ? `${GUEST_BASE_URL}/invite/${data.token}` : null;
+}
+
+export function publicInviteUrl(slug: string): string {
+  return `${GUEST_BASE_URL}/invite/${slug}`;
+}
