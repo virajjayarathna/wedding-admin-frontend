@@ -1,7 +1,13 @@
 import { z } from 'zod';
+import { todayDateInput } from './dates';
 
 // Mirrors wedding-backend/src/wedding/dto/upsert-wedding.dto.ts
-const hexColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Must be a 6-digit hex colour, e.g. #C9A227');
+// '' is the form's "no custom colour, use the preset" value (the style tab
+// and onSubmit both map it to null before sending), so it must validate.
+const hexColor = z
+  .string()
+  .regex(/^#[0-9A-Fa-f]{6}$/, 'Must be a 6-digit hex colour, e.g. #C9A227')
+  .or(z.literal(''));
 
 export const HEADING_FONTS = ['Playfair Display', 'Cormorant Garamond', 'Lora', 'Cinzel', 'Montserrat'] as const;
 export const BODY_FONTS = ['Montserrat', 'Inter', 'Lora', 'Cormorant Garamond'] as const;
@@ -15,7 +21,13 @@ export const rsvpContactSchema = z.object({
 export const upsertWeddingSchema = z.object({
   brideName: z.string().min(1, "Bride's name is required."),
   groomName: z.string().min(1, "Groom's name is required."),
-  weddingDate: z.string().min(1, 'Wedding date is required.'),
+  weddingDate: z
+    .string()
+    .min(1, 'Wedding date is required.')
+    // yyyy-mm-dd strings compare correctly as text. Blank is left to min(1).
+    .refine((value) => !value || value >= todayDateInput(), {
+      message: "Wedding date can't be in the past. Please choose today or a later date.",
+    }),
   weddingSlug: z
     .string()
     .min(2, 'Slug must be at least 2 characters.')

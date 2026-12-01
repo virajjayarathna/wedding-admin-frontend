@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import type { UpsertWeddingInput } from './schema';
+import { todayDateInput } from './dates';
 
 export function BasicsTab() {
   const {
@@ -31,7 +32,7 @@ export function BasicsTab() {
         <div className="grid grid-cols-2 gap-3.5">
           <Field data-invalid={!!errors.weddingDate}>
             <FieldLabel htmlFor="weddingDate">Wedding Date *</FieldLabel>
-            <Input id="weddingDate" type="date" aria-invalid={!!errors.weddingDate} {...register('weddingDate')} />
+            <Input id="weddingDate" type="date" min={todayDateInput()} aria-invalid={!!errors.weddingDate} {...register('weddingDate')} />
             <FieldError {...(errors.weddingDate ? { errors: [errors.weddingDate] } : {})} />
           </Field>
           <Field data-invalid={!!errors.weddingSlug}>

@@ -2,7 +2,7 @@
 
 import { Suspense } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
-import { FormProvider, useForm } from 'react-hook-form';
+import { FormProvider, useForm, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { Globe, EyeOff, CheckCircle } from 'lucide-react';
@@ -11,6 +11,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { WeddingDetails } from '@/lib/types';
 import { upsertWeddingSchema, type UpsertWeddingInput } from '@/features/wedding/schema';
+import { dateInputToIso, isoToDateInput } from '@/features/wedding/dates';
+import { firstFormProblem } from '@/features/wedding/form-errors';
 import {
   useWedding,
   useUpsertWedding,
@@ -57,7 +59,7 @@ function defaultsFor(wedding: WeddingDetails | null | undefined): UpsertWeddingI
   return {
     brideName: wedding.brideName,
     groomName: wedding.groomName,
-    weddingDate: wedding.weddingDate?.substring(0, 10) || '',
+    weddingDate: isoToDateInput(wedding.weddingDate),
     weddingSlug: wedding.weddingSlug,
     loveStory: wedding.loveStory ?? '',
     venueName: wedding.venueName ?? '',
@@ -84,15 +86,10 @@ function defaultsFor(wedding: WeddingDetails | null | undefined): UpsertWeddingI
     pdfEndTime: wedding.pdfEndTime ?? '23:00',
     pdfCeremonyName: wedding.pdfCeremonyName ?? 'The Ceremony',
     pdfCeremonyTime: wedding.pdfCeremonyTime ?? '16:00',
-    rsvpDeadline: wedding.rsvpDeadline?.substring(0, 10) || '',
+    rsvpDeadline: isoToDateInput(wedding.rsvpDeadline),
     rsvpContacts: wedding.rsvpContacts ?? [],
     sharePreviewUrl: wedding.sharePreviewUrl ?? null,
   };
-}
-
-function toIsoDateTime(value: string | null | undefined): string | undefined {
-  if (!value) return undefined;
-  return new Date(`${value}T00:00:00`).toISOString();
 }
 
 function WeddingEditorContent() {
@@ -124,8 +121,8 @@ function WeddingEditorContent() {
     upsertWedding.mutate(
       {
         ...values,
-        weddingDate: toIsoDateTime(values.weddingDate) ?? values.weddingDate,
-        rsvpDeadline: toIsoDateTime(values.rsvpDeadline),
+        weddingDate: dateInputToIso(values.weddingDate) ?? values.weddingDate,
+        rsvpDeadline: dateInputToIso(values.rsvpDeadline),
         rsvpContacts: cleanRsvpContacts,
         themePreset: values.themePreset || null,
         primaryColor: values.primaryColor || null,
@@ -149,11 +146,15 @@ function WeddingEditorContent() {
     );
   }
 
-  function onInvalid() {
-    if (methods.formState.errors.brideName || methods.formState.errors.groomName || methods.formState.errors.weddingDate || methods.formState.errors.weddingSlug) {
-      setTab('basics');
+  function onInvalid(errors: FieldErrors<UpsertWeddingInput>) {
+    const problem = firstFormProblem(errors);
+    if (!problem) {
+      toast.error('Some fields need attention before saving.');
+      return;
     }
-    toast.error('Please complete all required fields in the Basics tab first.');
+    // Jump to the tab holding the field, where its inline error is shown.
+    setTab(problem.tab);
+    toast.error(problem.message, { description: problem.location });
   }
 
   function handlePublishToggle() {
