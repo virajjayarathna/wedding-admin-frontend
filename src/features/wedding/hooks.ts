@@ -53,6 +53,14 @@ export function useDeleteGalleryPhoto() {
   });
 }
 
+export function useDeleteCustomPdf() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: api.deleteCustomPdf,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: weddingKey }),
+  });
+}
+
 export function useDeleteMusic() {
   const queryClient = useQueryClient();
   return useMutation({

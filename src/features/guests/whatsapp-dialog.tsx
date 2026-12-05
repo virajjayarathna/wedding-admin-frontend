@@ -67,17 +67,17 @@ export function WhatsAppDialog({ data, onOpenChange }: WhatsAppDialogProps) {
 
   return (
     <Dialog open={!!data} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="min-w-0 overflow-hidden sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Send Invitation</DialogTitle>
         </DialogHeader>
         {data && (
-          <div className="space-y-3">
+          <div className="min-w-0 space-y-3">
             <p className="text-sm text-muted-foreground">
               Invite link for <strong className="text-foreground">{data.guestName}</strong>:
             </p>
-            <div className="rounded-lg bg-muted p-3 text-[13px] break-all text-primary">{data.inviteUrl}</div>
-            <div className="max-h-48 overflow-auto rounded-lg bg-muted p-3 text-[13px] whitespace-pre-wrap text-muted-foreground">
+            <div className="rounded-lg bg-muted p-3 text-[13px] [overflow-wrap:anywhere] text-primary">{data.inviteUrl}</div>
+            <div className="max-h-56 overflow-x-hidden overflow-y-auto overscroll-contain rounded-lg bg-muted p-3 text-[13px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] text-muted-foreground [scrollbar-width:thin]">
               {data.message}
             </div>
             <p className="text-[11.5px] leading-normal text-muted-foreground">

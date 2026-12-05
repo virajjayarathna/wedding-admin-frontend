@@ -39,6 +39,8 @@ const FIELDS: Record<FieldKey, { label: string; tab: EditorTab }> = {
   brideFatherName: { label: "Bride's Father's Name", tab: 'pdf' },
   groomFatherName: { label: "Groom's Father's Name", tab: 'pdf' },
   pdfLogoUrl: { label: 'Invite Logo', tab: 'pdf' },
+  customPdfUrl: { label: 'Custom Invitation PDF', tab: 'pdf' },
+  pdfSource: { label: 'Invitation PDF Source', tab: 'pdf' },
   pdfFont: { label: 'Invite Font', tab: 'pdf' },
   pdfWeddingDay: { label: 'Wedding Day', tab: 'pdf' },
   pdfStartTime: { label: 'Start Time', tab: 'pdf' },

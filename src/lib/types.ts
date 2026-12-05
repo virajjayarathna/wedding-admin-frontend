@@ -100,6 +100,10 @@ export interface WeddingDetails {
   fontFamily?: string | null;
   bodyFont?: string | null;
   pdfLogoUrl?: string | null;
+  /** Admin-uploaded finished invitation PDF. */
+  customPdfUrl?: string | null;
+  /** Which PDF guests download: the app-built card or the uploaded one. */
+  pdfSource?: 'GENERATED' | 'CUSTOM';
   pdfFont?: string | null;
   pdfWeddingDay?: string | null;
   pdfStartTime?: string | null;

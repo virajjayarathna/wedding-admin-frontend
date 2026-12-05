@@ -48,6 +48,10 @@ export async function uploadPhoto(file: File, purpose: string): Promise<{ url: s
   return apiPost<{ url: string }>(`${BASE}/upload`, formData);
 }
 
+export function deleteCustomPdf(): Promise<void> {
+  return apiDelete<void>(`${BASE}/pdf`);
+}
+
 export function deleteMusic(): Promise<void> {
   return apiDelete<void>(`${BASE}/music`);
 }

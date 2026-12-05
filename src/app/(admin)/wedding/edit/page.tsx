@@ -80,6 +80,8 @@ function defaultsFor(wedding: WeddingDetails | null | undefined): UpsertWeddingI
     fontFamily: (wedding.fontFamily as UpsertWeddingInput['fontFamily']) ?? undefined,
     bodyFont: (wedding.bodyFont as UpsertWeddingInput['bodyFont']) ?? undefined,
     pdfLogoUrl: wedding.pdfLogoUrl ?? '',
+    customPdfUrl: wedding.customPdfUrl ?? '',
+    pdfSource: wedding.pdfSource ?? 'GENERATED',
     pdfFont: wedding.pdfFont ?? 'Great Vibes',
     pdfWeddingDay: wedding.pdfWeddingDay ?? 'Saturday',
     pdfStartTime: wedding.pdfStartTime ?? '15:00',
