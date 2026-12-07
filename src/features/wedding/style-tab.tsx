@@ -10,6 +10,7 @@ import {
   HEADING_FONTS,
   BODY_FONTS,
   getPreset,
+  mix,
   resolveTheme,
   themeStyle,
   contrastRatio,
@@ -18,6 +19,7 @@ import {
   type ThemeTokens,
 } from '@/lib/theme';
 import type { UpsertWeddingInput } from './schema';
+import { WelcomeTemplatePicker } from './welcome-template-picker';
 
 /**
  * The Style tab.
@@ -170,6 +172,7 @@ export function StyleTab() {
     <div className="grid items-start gap-6" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))' }}>
       {/* Controls */}
       <div className="grid gap-5">
+        <WelcomeTemplatePicker envelopePaper={mix(tokens.primaryLight, tokens.text, 0.1)} seal={preset.seal} />
         <div className="rounded-xl border bg-card p-5">
           <h2 className="m-0 text-[15px] font-semibold">Theme</h2>
           <p className="mt-1 mb-4 text-xs text-muted-foreground">

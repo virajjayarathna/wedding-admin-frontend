@@ -27,6 +27,7 @@ const FIELDS: Record<FieldKey, { label: string; tab: EditorTab }> = {
   venueMapsUrl: { label: 'Google Maps Link', tab: 'venue_rsvp' },
   rsvpContacts: { label: 'RSVP Contacts', tab: 'venue_rsvp' },
   themePreset: { label: 'Theme', tab: 'style' },
+  welcomeTemplate: { label: 'Opening screen', tab: 'style' },
   primaryColor: { label: 'Accent colour', tab: 'style' },
   accentColor: { label: 'Accent light colour', tab: 'style' },
   bgColor: { label: 'Page background colour', tab: 'style' },

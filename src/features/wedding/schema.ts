@@ -9,6 +9,10 @@ const hexColor = z
   .regex(/^#[0-9A-Fa-f]{6}$/, 'Must be a 6-digit hex colour, e.g. #C9A227')
   .or(z.literal(''));
 
+/** Guest opening screens. Keep in sync with the backend DTO and the guest app (domain/welcome-template.ts). */
+export const WELCOME_TEMPLATES = ['envelope', 'garden'] as const;
+export type WelcomeTemplate = (typeof WELCOME_TEMPLATES)[number];
+
 export const HEADING_FONTS = ['Playfair Display', 'Cormorant Garamond', 'Lora', 'Cinzel', 'Montserrat'] as const;
 export const BODY_FONTS = ['Montserrat', 'Inter', 'Lora', 'Cormorant Garamond'] as const;
 
@@ -54,6 +58,7 @@ export const upsertWeddingSchema = z.object({
   mutedColor: hexColor.optional().nullable(),
   fontFamily: z.enum(HEADING_FONTS).optional().nullable(),
   bodyFont: z.enum(BODY_FONTS).optional().nullable(),
+  welcomeTemplate: z.enum(WELCOME_TEMPLATES).optional().nullable(),
   pdfLogoUrl: z.string().optional().nullable(),
   customPdfUrl: z.string().optional().nullable(),
   pdfSource: z.enum(['GENERATED', 'CUSTOM']).optional(),

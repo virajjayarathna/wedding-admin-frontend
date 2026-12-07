@@ -46,6 +46,9 @@ function defaultsFor(wedding: WeddingDetails | null | undefined): UpsertWeddingI
       weddingDate: '',
       weddingSlug: '',
       themePreset: 'classic-gold',
+      // null = never picked; shows as the envelope, and lets the guest app's
+      // WELCOME_TEMPLATES fallback apply until an admin chooses.
+      welcomeTemplate: null,
       musicType: 'SPOTIFY',
       pdfFont: 'Great Vibes',
       pdfWeddingDay: 'Saturday',
@@ -70,6 +73,7 @@ function defaultsFor(wedding: WeddingDetails | null | undefined): UpsertWeddingI
     musicUrl: wedding.musicUrl ?? '',
     musicType: wedding.musicType ?? 'SPOTIFY',
     themePreset: wedding.themePreset ?? 'classic-gold',
+    welcomeTemplate: wedding.welcomeTemplate ?? null,
     primaryColor: wedding.primaryColor ?? '',
     accentColor: wedding.accentColor ?? '',
     bgColor: wedding.bgColor ?? '',
@@ -127,6 +131,7 @@ function WeddingEditorContent() {
         rsvpDeadline: dateInputToIso(values.rsvpDeadline),
         rsvpContacts: cleanRsvpContacts,
         themePreset: values.themePreset || null,
+        welcomeTemplate: values.welcomeTemplate ?? null,
         primaryColor: values.primaryColor || null,
         accentColor: values.accentColor || null,
         bgColor: values.bgColor || null,
