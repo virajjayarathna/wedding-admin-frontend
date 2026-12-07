@@ -81,6 +81,10 @@ export interface WeddingDetails {
   venueMapsUrl?: string | null;
   brideFatherName?: string | null;
   groomFatherName?: string | null;
+  /** Guest dress code (shown by template 3): title, note and up to 8 hex swatches. */
+  dressCode?: string | null;
+  dressCodeNote?: string | null;
+  dressCodeColors?: string[];
   rsvpContacts: RsvpContact[];
   timeline: TimelineEvent[];
   musicUrl?: string | null;
@@ -89,8 +93,8 @@ export interface WeddingDetails {
   // null / absent means "inherit from themePreset", and an unset preset means
   // Classic Gold. See src/lib/theme.ts for how these resolve.
   themePreset?: string | null;
-  /** Guest opening screen: 'envelope' (template 1) | 'garden' (template 2). Null = envelope. */
-  welcomeTemplate?: 'envelope' | 'garden' | null;
+  /** Guest opening screen: 'envelope' (template 1) | 'garden' (template 2) | 'heirloom' (template 3). Null = envelope. */
+  welcomeTemplate?: 'envelope' | 'garden' | 'heirloom' | null;
   primaryColor?: string | null;
   accentColor?: string | null;
   bgColor?: string | null;

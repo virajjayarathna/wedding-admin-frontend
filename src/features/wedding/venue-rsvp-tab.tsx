@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Field, FieldLabel } from '@/components/ui/field';
 import type { UpsertWeddingInput } from './schema';
+import { DressCodeCard } from './dress-code-card';
 
 const MAX_RSVP_CONTACTS = 8;
 
@@ -37,6 +38,8 @@ export function VenueRsvpTab() {
           </Field>
         </div>
       </div>
+
+      <DressCodeCard />
 
       <div className="rounded-xl border bg-card p-5">
         <div className="mb-3.5">

@@ -10,7 +10,7 @@ const hexColor = z
   .or(z.literal(''));
 
 /** Guest opening screens. Keep in sync with the backend DTO and the guest app (domain/welcome-template.ts). */
-export const WELCOME_TEMPLATES = ['envelope', 'garden'] as const;
+export const WELCOME_TEMPLATES = ['envelope', 'garden', 'heirloom'] as const;
 export type WelcomeTemplate = (typeof WELCOME_TEMPLATES)[number];
 
 export const HEADING_FONTS = ['Playfair Display', 'Cormorant Garamond', 'Lora', 'Cinzel', 'Montserrat'] as const;
@@ -46,6 +46,12 @@ export const upsertWeddingSchema = z.object({
   venueMapsUrl: z.string().optional().nullable(),
   brideFatherName: z.string().optional().nullable(),
   groomFatherName: z.string().optional().nullable(),
+  dressCode: z.string().max(80, 'Keep the dress code under 80 characters.').optional().nullable(),
+  dressCodeNote: z.string().max(300, 'Keep the dress code note under 300 characters.').optional().nullable(),
+  dressCodeColors: z
+    .array(z.string().regex(/^#[0-9A-Fa-f]{6}$/, 'Must be a 6-digit hex colour, e.g. #C9A227'))
+    .max(8, 'Up to 8 dress code colours.')
+    .optional(),
   musicUrl: z.string().optional().nullable(),
   musicType: z.enum(['SPOTIFY', 'UPLOAD']).optional().nullable(),
   themePreset: z.string().max(40).optional().nullable(),

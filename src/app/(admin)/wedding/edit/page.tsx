@@ -70,6 +70,9 @@ function defaultsFor(wedding: WeddingDetails | null | undefined): UpsertWeddingI
     venueMapsUrl: wedding.venueMapsUrl ?? '',
     brideFatherName: wedding.brideFatherName ?? '',
     groomFatherName: wedding.groomFatherName ?? '',
+    dressCode: wedding.dressCode ?? '',
+    dressCodeNote: wedding.dressCodeNote ?? '',
+    dressCodeColors: wedding.dressCodeColors ?? [],
     musicUrl: wedding.musicUrl ?? '',
     musicType: wedding.musicType ?? 'SPOTIFY',
     themePreset: wedding.themePreset ?? 'classic-gold',
@@ -141,6 +144,9 @@ function WeddingEditorContent() {
         mutedColor: values.mutedColor || null,
         fontFamily: values.fontFamily || null,
         bodyFont: values.bodyFont || null,
+        dressCode: values.dressCode?.trim() || null,
+        dressCodeNote: values.dressCodeNote?.trim() || null,
+        dressCodeColors: values.dressCodeColors ?? [],
         // Sent explicitly so clearing the link preview image and hitting Save
         // actually clears the column — uploads write it server-side, but a
         // removal only lives in local tab state until this PUT carries null.

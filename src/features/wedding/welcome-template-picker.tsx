@@ -7,9 +7,11 @@ import type { UpsertWeddingInput, WelcomeTemplate } from './schema';
 
 /**
  * Opening screen picker (Style tab). Guests see this before the invitation:
- * template 1 is the sealed envelope, template 2 is "A Garden in Bloom". It
- * changes layout and motion only — colours still come from the theme below,
- * and everything after the opening (hero, RSVP, music, PDF) is identical.
+ * template 1 is the sealed envelope, template 2 is "A Garden in Bloom",
+ * template 3 is "Golden Heirloom". Colours always come from the theme below.
+ * Templates 1 and 2 change only the opening; template 3 also brings its own
+ * invitation layout (scratch-off date, story book, arched gallery, inline RSVP).
+ * Music, PDF and the RSVP data are the same for all three.
  *
  * Unset (null) behaves as the envelope here and on the guest site.
  */
@@ -25,6 +27,12 @@ const OPTIONS: ReadonlyArray<{ id: WelcomeTemplate; title: string; tag: string; 
     title: 'A Garden in Bloom',
     tag: 'Template 2',
     blurb: 'A painted garden arch that reveals the couple, then your names. About 8 seconds, skippable.',
+  },
+  {
+    id: 'heirloom',
+    title: 'Golden Heirloom',
+    tag: 'Template 3',
+    blurb: 'A blush envelope under a gold seal, then a linen invitation with a scratch-off date heart, story book and inline RSVP.',
   },
 ];
 
@@ -61,7 +69,9 @@ export function WelcomeTemplatePicker({ envelopePaper, seal }: { envelopePaper: 
                 className="sr-only"
               />
               <div className="mb-2.5 aspect-[4/3] overflow-hidden rounded-md bg-muted">
-                {id === 'garden' ? (
+                {id === 'heirloom' ? (
+                  <HeirloomThumb paper={envelopePaper} />
+                ) : id === 'garden' ? (
                   <Image
                     src="/templates/garden-thumb.webp"
                     alt=""
@@ -84,6 +94,34 @@ export function WelcomeTemplatePicker({ envelopePaper, seal }: { envelopePaper: 
         })}
       </div>
     </fieldset>
+  );
+}
+
+/** Template 3: blush envelope, flap seam and a scalloped gold seal with a heart. */
+function HeirloomThumb({ paper }: { paper: string }) {
+  const lobes = Array.from({ length: 10 }, (_, index) => (index * 36 * Math.PI) / 180);
+  return (
+    <svg viewBox="0 0 160 120" className="size-full" aria-hidden="true">
+      <defs>
+        <linearGradient id="heirloom-thumb-gold" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#f3e3b3" />
+          <stop offset="0.5" stopColor="#c9a24a" />
+          <stop offset="1" stopColor="#9a7a2c" />
+        </linearGradient>
+      </defs>
+      <rect width="160" height="120" fill="#f5e6dc" />
+      <rect width="160" height="120" fill={paper} opacity="0.12" />
+      <path d="M0 0 H160 V52 L80 70 L0 52 Z" fill="#f8ece4" />
+      <path d="M0 52 L80 70 L160 52" fill="none" stroke="rgba(0,0,0,0.12)" strokeWidth="0.8" />
+      {lobes.map((angle) => (
+        <circle key={angle} cx={80 + 17 * Math.cos(angle)} cy={70 + 17 * Math.sin(angle)} r="6.5" fill="url(#heirloom-thumb-gold)" />
+      ))}
+      <circle cx="80" cy="70" r="18" fill="#fbf6ea" stroke="url(#heirloom-thumb-gold)" strokeWidth="1.5" />
+      <path d="M80 66 C 78.5 62.5, 72 63, 72 68 C 72 72, 76.5 75, 80 78 C 83.5 75, 88 72, 88 68 C 88 63, 81.5 62.5, 80 66 Z" fill="url(#heirloom-thumb-gold)" />
+      <text x="80" y="104" textAnchor="middle" fontSize="7" fontStyle="italic" fill="#a8873a" fontFamily="serif">
+        Dear Guest
+      </text>
+    </svg>
   );
 }
 
