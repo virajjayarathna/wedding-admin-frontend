@@ -8,10 +8,12 @@ import type { UpsertWeddingInput, WelcomeTemplate } from './schema';
 /**
  * Opening screen picker (Style tab). Guests see this before the invitation:
  * template 1 is the sealed envelope, template 2 is "A Garden in Bloom",
- * template 3 is "Golden Heirloom". Colours always come from the theme below.
- * Templates 1 and 2 change only the opening; template 3 also brings its own
- * invitation layout (scratch-off date, story book, arched gallery, inline RSVP).
- * Music, PDF and the RSVP data are the same for all three.
+ * template 3 is "Golden Heirloom", template 4 is "Gilded Pavilion". Colours
+ * always come from the theme below. Templates 1 and 2 change only the opening;
+ * templates 3 and 4 also bring their own invitation layout (3: scratch-off
+ * date, story book, arched gallery; 4: fold-out date card, story chapters,
+ * order of the day, venue postcard) with an inline RSVP. Music, PDF and the
+ * RSVP data are the same for all four.
  *
  * Unset (null) behaves as the envelope here and on the guest site.
  */
@@ -33,6 +35,12 @@ const OPTIONS: ReadonlyArray<{ id: WelcomeTemplate; title: string; tag: string; 
     title: 'Golden Heirloom',
     tag: 'Template 3',
     blurb: 'A blush envelope under a gold seal, then a linen invitation with a scratch-off date heart, story book and inline RSVP.',
+  },
+  {
+    id: 'pavilion',
+    title: 'Gilded Pavilion',
+    tag: 'Template 4',
+    blurb: 'A gatefold card held by a lotus medallion, then a gilded arch with oil lamps, a fold-out date card, story chapters and inline RSVP.',
   },
 ];
 
@@ -69,7 +77,9 @@ export function WelcomeTemplatePicker({ envelopePaper, seal }: { envelopePaper: 
                 className="sr-only"
               />
               <div className="mb-2.5 aspect-[4/3] overflow-hidden rounded-md bg-muted">
-                {id === 'heirloom' ? (
+                {id === 'pavilion' ? (
+                  <PavilionThumb />
+                ) : id === 'heirloom' ? (
                   <HeirloomThumb paper={envelopePaper} />
                 ) : id === 'garden' ? (
                   <Image
@@ -119,6 +129,41 @@ function HeirloomThumb({ paper }: { paper: string }) {
       <circle cx="80" cy="70" r="18" fill="#fbf6ea" stroke="url(#heirloom-thumb-gold)" strokeWidth="1.5" />
       <path d="M80 66 C 78.5 62.5, 72 63, 72 68 C 72 72, 76.5 75, 80 78 C 83.5 75, 88 72, 88 68 C 88 63, 81.5 62.5, 80 66 Z" fill="url(#heirloom-thumb-gold)" />
       <text x="80" y="104" textAnchor="middle" fontSize="7" fontStyle="italic" fill="#a8873a" fontFamily="serif">
+        Dear Guest
+      </text>
+    </svg>
+  );
+}
+
+/** Template 4: ivory gatefold doors meeting at a gold lotus medallion. */
+function PavilionThumb() {
+  const petals = Array.from({ length: 16 }, (_, index) => index * 22.5);
+  return (
+    <svg viewBox="0 0 160 120" className="size-full" aria-hidden="true">
+      <defs>
+        <linearGradient id="pavilion-thumb-gold" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#f3e3b3" />
+          <stop offset="0.5" stopColor="#c9a24a" />
+          <stop offset="1" stopColor="#9a7a2c" />
+        </linearGradient>
+      </defs>
+      <rect width="160" height="120" fill="#efe6d6" />
+      <rect x="6" y="6" width="73.5" height="108" fill="#fbf8f1" />
+      <rect x="80.5" y="6" width="73.5" height="108" fill="#fbf8f1" />
+      <rect x="10" y="10" width="140" height="100" fill="none" stroke="#c9a24a" strokeWidth="0.6" />
+      <line x1="80" y1="6" x2="80" y2="114" stroke="url(#pavilion-thumb-gold)" strokeWidth="0.8" />
+      {petals.map((deg) => (
+        <path
+          key={deg}
+          d="M80 46 C 76 49, 76 53, 80 56 C 84 53, 84 49, 80 46 Z"
+          transform={`rotate(${deg} 80 60) translate(0 -6)`}
+          fill="url(#pavilion-thumb-gold)"
+        />
+      ))}
+      <circle cx="80" cy="60" r="11" fill="url(#pavilion-thumb-gold)" />
+      <circle cx="80" cy="60" r="9.5" fill="#fbf6ea" />
+      <path d="M80 54 C 77.5 57, 77.5 60, 80 63 C 82.5 60, 82.5 57, 80 54 Z M80 63 C 76 62, 74 59.5, 73.5 57 C 76.5 57.5, 78.5 59.5, 80 63 Z M80 63 C 84 62, 86 59.5, 86.5 57 C 83.5 57.5, 81.5 59.5, 80 63 Z" fill="url(#pavilion-thumb-gold)" />
+      <text x="80" y="102" textAnchor="middle" fontSize="7" fontStyle="italic" fill="#a8873a" fontFamily="serif">
         Dear Guest
       </text>
     </svg>
