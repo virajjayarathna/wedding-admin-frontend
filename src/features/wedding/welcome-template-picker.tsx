@@ -8,12 +8,14 @@ import type { UpsertWeddingInput, WelcomeTemplate } from './schema';
 /**
  * Opening screen picker (Style tab). Guests see this before the invitation:
  * template 1 is the sealed envelope, template 2 is "A Garden in Bloom",
- * template 3 is "Golden Heirloom", template 4 is "Gilded Pavilion". Colours
- * always come from the theme below. Templates 1 and 2 change only the opening;
- * templates 3 and 4 also bring their own invitation layout (3: scratch-off
- * date, story book, arched gallery; 4: fold-out date card, story chapters,
- * order of the day, venue postcard) with an inline RSVP. Music, PDF and the
- * RSVP data are the same for all four.
+ * template 3 is "Golden Heirloom", template 4 is "Gilded Pavilion", template 5
+ * is "Crimson Seal". Colours always come from the theme below. Templates 1 and
+ * 2 change only the opening; templates 3, 4 and 5 also bring their own
+ * invitation layout (3: scratch-off date, story book, arched gallery; 4:
+ * fold-out date card, story chapters, order of the day, venue postcard; 5:
+ * animated terrace, flip-page story book, scroll-drawn timeline, falling
+ * petals — built for phones) with an inline RSVP. Music, PDF and the RSVP data
+ * are the same for all five.
  *
  * Unset (null) behaves as the envelope here and on the guest site.
  */
@@ -41,6 +43,12 @@ const OPTIONS: ReadonlyArray<{ id: WelcomeTemplate; title: string; tag: string; 
     title: 'Gilded Pavilion',
     tag: 'Template 4',
     blurb: 'A gatefold card held by a lotus medallion, then a gilded arch with oil lamps, a fold-out date card, story chapters and inline RSVP.',
+  },
+  {
+    id: 'crimson',
+    title: 'Crimson Seal',
+    tag: 'Template 5',
+    blurb: 'A red wax seal that cracks open, then a richly animated invitation: golden-hour terrace, scratch-off date, page-flip story book, falling petals and inline RSVP. Made for phones.',
   },
 ];
 
@@ -77,7 +85,9 @@ export function WelcomeTemplatePicker({ envelopePaper, seal }: { envelopePaper: 
                 className="sr-only"
               />
               <div className="mb-2.5 aspect-[4/3] overflow-hidden rounded-md bg-muted">
-                {id === 'pavilion' ? (
+                {id === 'crimson' ? (
+                  <CrimsonThumb seal={seal} />
+                ) : id === 'pavilion' ? (
                   <PavilionThumb />
                 ) : id === 'heirloom' ? (
                   <HeirloomThumb paper={envelopePaper} />
@@ -129,6 +139,45 @@ function HeirloomThumb({ paper }: { paper: string }) {
       <circle cx="80" cy="70" r="18" fill="#fbf6ea" stroke="url(#heirloom-thumb-gold)" strokeWidth="1.5" />
       <path d="M80 66 C 78.5 62.5, 72 63, 72 68 C 72 72, 76.5 75, 80 78 C 83.5 75, 88 72, 88 68 C 88 63, 81.5 62.5, 80 66 Z" fill="url(#heirloom-thumb-gold)" />
       <text x="80" y="104" textAnchor="middle" fontSize="7" fontStyle="italic" fill="#a8873a" fontFamily="serif">
+        Dear Guest
+      </text>
+    </svg>
+  );
+}
+
+/** Template 5: linen envelope under a wax seal in the theme's seal colour, with a few petals. */
+function CrimsonThumb({ seal }: { seal: string }) {
+  return (
+    <svg viewBox="0 0 160 120" className="size-full" aria-hidden="true">
+      <defs>
+        <radialGradient id="crimson-thumb-wax" cx="0.36" cy="0.3" r="0.85">
+          <stop offset="0" stopColor={seal} stopOpacity="0.75" />
+          <stop offset="0.55" stopColor={seal} />
+          <stop offset="1" stopColor="#000" stopOpacity="0.35" />
+        </radialGradient>
+      </defs>
+      <rect width="160" height="120" fill="#f3ece0" />
+      <path d="M0 0 H160 V52 L80 74 L0 52 Z" fill="#faf5ec" />
+      <path d="M0 52 L80 74 L160 52" fill="none" stroke="#c9a24a" strokeWidth="0.9" />
+      <path
+        d="M80 52 C 92 50, 101 56, 104 66 C 108 76, 102 90, 90 94 C 78 99, 62 96, 57 84 C 52 72, 58 58, 80 52 Z"
+        fill={seal}
+      />
+      <path
+        d="M80 52 C 92 50, 101 56, 104 66 C 108 76, 102 90, 90 94 C 78 99, 62 96, 57 84 C 52 72, 58 58, 80 52 Z"
+        fill="url(#crimson-thumb-wax)"
+      />
+      <circle cx="80" cy="73" r="15" fill="none" stroke="#fff" strokeOpacity="0.25" strokeWidth="1.2" />
+      <path d="M80 69 C 78 65, 71.5 66, 71.5 71 C 71.5 75, 76 78, 80 81 C 84 78, 88.5 75, 88.5 71 C 88.5 66, 82 65, 80 69 Z" fill="#fff" fillOpacity="0.35" />
+      {[
+        [24, 20, -30],
+        [128, 28, 25],
+        [38, 96, 50],
+        [126, 98, -20],
+      ].map(([x, y, rotate]) => (
+        <ellipse key={`${x}-${y}`} cx={x} cy={y} rx="4.2" ry="2.3" fill={seal} opacity="0.35" transform={`rotate(${rotate} ${x} ${y})`} />
+      ))}
+      <text x="80" y="111" textAnchor="middle" fontSize="7" fontStyle="italic" fill="#a8873a" fontFamily="serif">
         Dear Guest
       </text>
     </svg>
