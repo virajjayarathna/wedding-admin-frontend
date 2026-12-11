@@ -9,13 +9,15 @@ import type { UpsertWeddingInput, WelcomeTemplate } from './schema';
  * Opening screen picker (Style tab). Guests see this before the invitation:
  * template 1 is the sealed envelope, template 2 is "A Garden in Bloom",
  * template 3 is "Golden Heirloom", template 4 is "Gilded Pavilion", template 5
- * is "Crimson Seal". Colours always come from the theme below. Templates 1 and
- * 2 change only the opening; templates 3, 4 and 5 also bring their own
+ * is "Crimson Seal", template 6 is "Lantern Dusk". Colours always come from the theme below. Templates 1 and
+ * 2 change only the opening; templates 3 to 6 also bring their own
  * invitation layout (3: scratch-off date, story book, arched gallery; 4:
  * fold-out date card, story chapters, order of the day, venue postcard; 5:
  * animated terrace, flip-page story book, scroll-drawn timeline, falling
- * petals — built for phones) with an inline RSVP. Music, PDF and the RSVP data
- * are the same for all five.
+ * petals — built for phones; 6: a lantern-lit painting, hanging-lantern
+ * countdown, stacking story cards, photo reel — built for phones) with an
+ * inline RSVP. Music, PDF and the RSVP data
+ * are the same for all six.
  *
  * Unset (null) behaves as the envelope here and on the guest site.
  */
@@ -49,6 +51,12 @@ const OPTIONS: ReadonlyArray<{ id: WelcomeTemplate; title: string; tag: string; 
     title: 'Crimson Seal',
     tag: 'Template 5',
     blurb: 'A red wax seal that cracks open, then a richly animated invitation: golden-hour terrace, scratch-off date, page-flip story book, falling petals and inline RSVP. Made for phones.',
+  },
+  {
+    id: 'lantern',
+    title: 'Lantern Dusk',
+    tag: 'Template 6',
+    blurb: 'Guests light a lantern and the glow reveals a painted couple at sunset, then a lantern countdown, stacking story cards, a photo reel and inline RSVP. Made for phones.',
   },
 ];
 
@@ -85,7 +93,9 @@ export function WelcomeTemplatePicker({ envelopePaper, seal }: { envelopePaper: 
                 className="sr-only"
               />
               <div className="mb-2.5 aspect-[4/3] overflow-hidden rounded-md bg-muted">
-                {id === 'crimson' ? (
+                {id === 'lantern' ? (
+                  <Image src="/templates/lantern.webp" alt="" width={480} height={360} className="size-full object-cover" />
+                ) : id === 'crimson' ? (
                   <CrimsonThumb seal={seal} />
                 ) : id === 'pavilion' ? (
                   <PavilionThumb />
