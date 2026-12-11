@@ -93,8 +93,8 @@ export interface WeddingDetails {
   // null / absent means "inherit from themePreset", and an unset preset means
   // Classic Gold. See src/lib/theme.ts for how these resolve.
   themePreset?: string | null;
-  /** Guest opening screen: 'envelope' (template 1) | 'garden' (template 2) | 'heirloom' (template 3) | 'pavilion' (template 4) | 'crimson' (template 5) | 'lantern' (template 6). Null = envelope. */
-  welcomeTemplate?: 'envelope' | 'garden' | 'heirloom' | 'pavilion' | 'crimson' | 'lantern' | null;
+  /** Guest opening screen: 'envelope' (template 1) | 'garden' (template 2) | 'heirloom' (template 3) | 'pavilion' (template 4) | 'crimson' (template 5) | 'lantern' (template 6) | 'snowglobe' (template 7). Null = envelope. */
+  welcomeTemplate?: 'envelope' | 'garden' | 'heirloom' | 'pavilion' | 'crimson' | 'lantern' | 'snowglobe' | null;
   primaryColor?: string | null;
   accentColor?: string | null;
   bgColor?: string | null;

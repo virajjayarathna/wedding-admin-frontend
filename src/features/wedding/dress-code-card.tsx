@@ -14,8 +14,8 @@ const NEW_COLOUR = '#C9A227';
 /**
  * Dress code for guests: a short title, an optional note and up to eight
  * colour swatches. Shown on the invitation by templates 3 ("Golden
- * Heirloom"), 4 ("Gilded Pavilion"), 5 ("Crimson Seal") and 6
- * ("Lantern Dusk"); leave the title blank to hide it.
+ * Heirloom"), 4 ("Gilded Pavilion"), 5 ("Crimson Seal"), 6
+ * ("Lantern Dusk") and 7 ("Winter Snow Globe"); leave the title blank to hide it.
  */
 export function DressCodeCard() {
   const { register, control, setValue, formState } = useFormContext<UpsertWeddingInput>();
@@ -29,7 +29,7 @@ export function DressCodeCard() {
       <div className="mb-3.5">
         <h2 className="m-0 text-[15px] font-semibold">Dress Code</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          What guests should wear. Shown on the Golden Heirloom, Gilded Pavilion, Crimson Seal and Lantern Dusk templates (Style tab → Templates 3 to 6). Leave the title blank to
+          What guests should wear. Shown on the Golden Heirloom, Gilded Pavilion, Crimson Seal, Lantern Dusk and Winter Snow Globe templates (Style tab → Templates 3 to 7). Leave the title blank to
           hide it.
         </p>
       </div>
