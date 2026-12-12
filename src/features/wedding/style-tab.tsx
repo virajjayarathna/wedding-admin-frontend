@@ -3,34 +3,24 @@
 import { useFormContext } from 'react-hook-form';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import {
-  HEADING_FONTS,
-  BODY_FONTS,
-  getPreset,
-  mix,
-  resolveTheme,
-  themeStyle,
-  isDarkTheme,
-  type ThemeFields,
-  type ThemeTokens,
-} from '@/lib/theme';
+import { Lock } from 'lucide-react';
+import { HEADING_FONTS, BODY_FONTS, getPreset, mix, resolveTheme, themeStyle, type ThemeFields } from '@/lib/theme';
+import { PhonePreview } from './phone-preview/phone-preview';
 import type { UpsertWeddingInput } from './schema';
+import { getTemplate, type TemplateInfo } from './templates';
 import { WelcomeTemplatePicker } from './welcome-template-picker';
 
 /**
- * The Style tab.
+ * The Style tab: opening screen, typography, and a phone preview.
  *
- * Two ideas hold this together. First, a theme is a *complete* palette, not two
- * accent colours — the preset cards below set all six tokens plus the type
- * pairing at once, which is why picking one visibly changes the whole
- * invitation rather than recolouring a few rules. Second, every override is
- * nullable: clearing a field falls back to the preset, so "customised" and
- * "not customised" stay distinguishable and a couple can always get back to a
- * clean starting point without retyping hex codes.
+ * The preview (phone-preview/) shows a poster of the chosen template drawn
+ * from the unsaved form, and on request the real guest page in a frame. Its
+ * colours come from the same `themeStyle()` tokens the invite site uses.
  *
- * The preview is driven by exactly the same `themeStyle()` tokens the invite
- * site consumes, so what it shows is what guests get — if you add a token to
- * src/lib/theme.ts, the preview picks it up for free.
+ * Typography is template-aware: templates 3 to 7 bring their own display
+ * faces, so the card shows those as fixed and offers only the choices the
+ * selected template actually reads (see templates.ts). Overrides stay
+ * nullable — clearing one falls back to the theme preset.
  */
 
 // fontFamily/bodyFont are widened to `string` here (the schema itself
@@ -61,7 +51,14 @@ function formToFields(v: ThemeFormState): ThemeFields {
   };
 }
 
-export function StyleTab() {
+export function StyleTab({
+  previewUrl,
+  guests,
+}: {
+  previewUrl: string | null;
+  /** For the preview's "Preview as" picker. */
+  guests: ReadonlyArray<{ id: string; name: string }>;
+}) {
   const { watch, setValue } = useFormContext<UpsertWeddingInput>();
   const value = watch([
     'themePreset',
@@ -91,8 +88,8 @@ export function StyleTab() {
   };
   const brideName = watch('brideName');
   const groomName = watch('groomName');
-  const weddingDate = watch('weddingDate');
-  const venueName = watch('venueName');
+  const template = watch('welcomeTemplate') ?? 'envelope';
+  const info = getTemplate(template);
 
   function patch(update: Partial<ThemeFormState>) {
     // The UI's "inherit from preset" sentinel ('') isn't a member of
@@ -109,231 +106,145 @@ export function StyleTab() {
   const tokens = resolveTheme(formToFields(formState));
   const previewVars = themeStyle(tokens, preset.seal) as React.CSSProperties;
 
-  const dateText = weddingDate
-    ? new Date(`${weddingDate}T00:00:00`).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })
-    : 'The Wedding Day';
-
   return (
-    <div className="grid items-start gap-6" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))' }}>
+    <div className="grid items-start gap-6" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))' }}>
       {/* Controls */}
       <div className="grid gap-5">
         <WelcomeTemplatePicker envelopePaper={mix(tokens.primaryLight, tokens.text, 0.1)} seal={preset.seal} />
-        <div className="rounded-xl border bg-card p-5">
-          <h2 className="m-0 text-[15px] font-semibold">Typography</h2>
-          <p className="mt-1 mb-3.5 text-xs text-muted-foreground">
-            Overrides the preset&apos;s pairing. The script face used for the couple&apos;s names stays Great Vibes.
-          </p>
-          <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))' }}>
-            <FontPicker label="Headings" options={HEADING_FONTS} presetValue={preset.headingFont} value={formState.fontFamily ?? ''} onChange={(v) => patch({ fontFamily: v })} />
-            <FontPicker label="Body text" options={BODY_FONTS} presetValue={preset.bodyFont} value={formState.bodyFont ?? ''} onChange={(v) => patch({ bodyFont: v })} />
-          </div>
-        </div>
+        <TypographyCard
+          info={info}
+          headingValue={formState.fontFamily ?? ''}
+          bodyValue={formState.bodyFont ?? ''}
+          presetHeading={preset.headingFont}
+          presetBody={preset.bodyFont}
+          onHeading={(v) => patch({ fontFamily: v })}
+          onBody={(v) => patch({ bodyFont: v })}
+        />
       </div>
 
-      {/* Live preview */}
       <div className="sticky top-5">
-        <p className="mb-2 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Live preview</p>
-        <InvitationPreview
-          vars={previewVars}
-          tokens={tokens}
-          brideName={brideName || 'Sandali'}
-          groomName={groomName || 'Heshan'}
-          dateText={dateText}
-          venueName={venueName || 'Colombo, Sri Lanka'}
+        <PhonePreview
+          template={template}
+          names={[brideName || 'Sandali', groomName || 'Heshan']}
+          previewUrl={previewUrl}
+          themeVars={previewVars}
+          guests={guests}
         />
-        <p className="mt-2.5 text-[11px] leading-relaxed text-muted-foreground">
-          A miniature of the real invitation, drawn with the same theme variables the guest site uses. Photos, gallery
-          and music are not shown here.
-        </p>
       </div>
     </div>
   );
 }
 
+/**
+ * Typography for the selected template: the faces it always uses (shown as
+ * specimens) and only the overrides it reads, each saying where it shows up.
+ * A heading choice made for another template is kept, just not offered here.
+ */
+function TypographyCard({
+  info,
+  headingValue,
+  bodyValue,
+  presetHeading,
+  presetBody,
+  onHeading,
+  onBody,
+}: {
+  info: TemplateInfo;
+  headingValue: string;
+  bodyValue: string;
+  presetHeading: string;
+  presetBody: string;
+  onHeading: (v: string) => void;
+  onBody: (v: string) => void;
+}) {
+  return (
+    <section className="rounded-xl border bg-card p-5" aria-labelledby="typography-title">
+      <h2 id="typography-title" className="m-0 text-[15px] font-semibold">
+        Typography
+      </h2>
+      <p className="mt-1 mb-4 text-xs text-muted-foreground">
+        What {info.title} uses. Fixed faces are part of the design; the choices below are yours.
+      </p>
+
+      <div className="grid gap-2">
+        <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+          <Lock className="size-3" aria-hidden="true" /> Part of the template
+        </p>
+        <ul className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+          {info.signature.map((face) => (
+            <li key={face.family} className="rounded-lg border bg-muted/40 px-3 py-2.5">
+              <span
+                aria-hidden="true"
+                className="block truncate text-[26px] leading-tight text-foreground"
+                style={{ fontFamily: `'${face.family}', serif` }}
+              >
+                {face.family === 'Great Vibes' ? 'Forever' : 'Aa Bb Cc'}
+              </span>
+              <span className="mt-1 block text-xs font-medium">{face.family}</span>
+              <span className="block text-[11px] text-muted-foreground">{face.role}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="mt-5 grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))' }}>
+        {info.headingOverride && (
+          <FontPicker
+            label="Headings"
+            hint={info.headingOverride}
+            options={HEADING_FONTS}
+            presetValue={presetHeading}
+            value={headingValue}
+            onChange={onHeading}
+          />
+        )}
+        <FontPicker label="Body text" hint={info.bodyOverride} options={BODY_FONTS} presetValue={presetBody} value={bodyValue} onChange={onBody} />
+      </div>
+      {!info.headingOverride && (
+        <p className="mt-3 text-[11px] text-muted-foreground">
+          Headings on this template use its own faces above. A heading font only applies to templates 1, 2 and 7.
+        </p>
+      )}
+    </section>
+  );
+}
+
 function FontPicker({
   label,
+  hint,
   options,
   presetValue,
   value,
   onChange,
 }: {
   label: string;
+  hint: string;
   options: readonly string[];
   presetValue: string;
   value: string;
   onChange: (v: string) => void;
 }) {
+  const current = value || presetValue;
   return (
     <Field>
       <FieldLabel>{label}</FieldLabel>
       <Select value={value || '__preset__'} onValueChange={(v) => onChange(v === '__preset__' ? '' : v)}>
-        <SelectTrigger className="w-full" style={{ fontFamily: value || presetValue }}>
+        <SelectTrigger className="w-full" style={{ fontFamily: `'${current}'` }}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="__preset__">From theme — {presetValue}</SelectItem>
           {options.map((f) => (
-            <SelectItem key={f} value={f} style={{ fontFamily: f }}>
+            <SelectItem key={f} value={f} style={{ fontFamily: `'${f}'` }}>
               {f}
             </SelectItem>
           ))}
         </SelectContent>
       </Select>
+      <p className="text-[11px] text-muted-foreground">{hint}</p>
+      <p aria-hidden="true" className="truncate text-lg text-foreground" style={{ fontFamily: `'${current}'` }}>
+        Join us as we say I do
+      </p>
     </Field>
-  );
-}
-
-/**
- * Miniature of the invitation. Deliberately structural rather than pixel-exact:
- * it shows the four places the palette does the most work — the hero band, the
- * bordered invitation card, a timeline entry and the RSVP button.
- */
-function InvitationPreview({
-  vars,
-  tokens,
-  brideName,
-  groomName,
-  dateText,
-  venueName,
-}: {
-  vars: React.CSSProperties;
-  tokens: ThemeTokens;
-  brideName: string;
-  groomName: string;
-  dateText: string;
-  venueName: string;
-}) {
-  const dark = isDarkTheme(tokens);
-  return (
-    <div
-      style={{
-        ...vars,
-        borderRadius: '18px',
-        overflow: 'hidden',
-        border: '1px solid var(--color-border-2, var(--border))',
-        boxShadow: '0 12px 34px rgba(0,0,0,0.22)',
-        background: 'var(--bg-ivory)',
-        color: 'var(--charcoal)',
-        fontFamily: 'var(--font-sans)',
-      }}
-    >
-      <div
-        style={{
-          padding: '30px 18px 26px',
-          textAlign: 'center',
-          background: `linear-gradient(160deg, var(--bg-cream) 0%, var(--bg-ivory) 55%, var(--bg-cream) 100%)`,
-          borderBottom: '1px solid var(--hairline)',
-        }}
-      >
-        <div style={{ fontFamily: 'var(--font-script)', fontSize: '34px', lineHeight: 1.1, color: 'var(--gold)' }}>
-          {brideName} &amp; {groomName}
-        </div>
-        <div style={{ width: '38px', height: '1px', background: 'var(--gold)', opacity: 0.7, margin: '12px auto' }} />
-        <div style={{ fontSize: '9.5px', letterSpacing: '2.5px', textTransform: 'uppercase', color: 'var(--earth-brown)' }}>{dateText}</div>
-        <div style={{ fontSize: '9.5px', letterSpacing: '2.5px', textTransform: 'uppercase', color: 'var(--earth-brown)', marginTop: '4px' }}>
-          {venueName}
-        </div>
-      </div>
-
-      <div style={{ padding: '22px 16px', background: 'var(--bg-cream)' }}>
-        <div
-          style={{
-            background: 'var(--card)',
-            border: '1px solid var(--gold-light)',
-            padding: '18px 14px',
-            textAlign: 'center',
-            boxShadow: '0 10px 22px rgba(0,0,0,0.06)',
-            position: 'relative',
-          }}
-        >
-          <div style={{ position: 'absolute', inset: '6px', border: '1px solid var(--gold)', pointerEvents: 'none' }} />
-          <div style={{ fontFamily: 'var(--font-script)', fontSize: '34px', color: 'var(--gold)', lineHeight: 1, position: 'relative' }}>
-            {brideName[0]}
-            {groomName[0]}
-          </div>
-          <div
-            style={{
-              fontFamily: 'var(--font-serif)',
-              fontSize: '8px',
-              letterSpacing: '1.6px',
-              textTransform: 'uppercase',
-              margin: '12px 0 8px',
-              color: 'var(--charcoal)',
-              position: 'relative',
-            }}
-          >
-            Request the honour of your presence
-          </div>
-          <div
-            style={{
-              fontFamily: 'var(--font-serif)',
-              fontSize: '11px',
-              letterSpacing: '1px',
-              textTransform: 'uppercase',
-              padding: '7px 0',
-              borderTop: '1px solid var(--gold-light)',
-              borderBottom: '1px solid var(--gold-light)',
-              color: 'var(--charcoal)',
-              position: 'relative',
-            }}
-          >
-            Mr. Heshan Dissanayake
-          </div>
-        </div>
-      </div>
-
-      <div style={{ padding: '18px 18px 20px', display: 'flex', gap: '12px', alignItems: 'flex-start' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', paddingTop: '3px' }}>
-          <span style={{ width: '11px', height: '11px', borderRadius: '50%', border: '2px solid var(--gold)', display: 'block' }} />
-          <span style={{ width: '1px', flex: 1, minHeight: '26px', background: 'var(--gold-light)' }} />
-        </div>
-        <div>
-          <div style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '1px', color: 'var(--gold)' }}>4:00 PM</div>
-          <div style={{ fontFamily: 'var(--font-serif)', fontSize: '15px', color: 'var(--charcoal)', margin: '2px 0 3px' }}>The Ceremony</div>
-          <div style={{ fontSize: '10.5px', color: 'var(--earth-brown)', lineHeight: 1.5 }}>Followed by dinner and dancing.</div>
-        </div>
-      </div>
-
-      <div style={{ padding: '0 16px 18px' }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '10px',
-            padding: '7px 8px 7px 16px',
-            borderRadius: '999px',
-            background: dark ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.55)',
-            border: '1px solid var(--hairline)',
-            backdropFilter: 'blur(6px)',
-          }}
-        >
-          <span style={{ fontSize: '10.5px', letterSpacing: '1.5px', textTransform: 'uppercase', color: 'var(--earth-brown)' }}>Gallery · Venue</span>
-          <span
-            style={{
-              padding: '7px 16px',
-              borderRadius: '999px',
-              fontSize: '10.5px',
-              fontWeight: 600,
-              letterSpacing: '1px',
-              textTransform: 'uppercase',
-              background: 'linear-gradient(135deg, var(--gold-light), var(--gold))',
-              color: 'var(--on-primary)',
-            }}
-          >
-            RSVP
-          </span>
-        </div>
-      </div>
-
-      <div style={{ background: 'var(--charcoal)', padding: '16px', textAlign: 'center' }}>
-        <div style={{ fontSize: '8.5px', letterSpacing: '2.5px', textTransform: 'uppercase', color: 'var(--theme-text-light)', opacity: 0.6 }}>
-          Made with love for
-        </div>
-        <div style={{ fontFamily: 'var(--font-serif)', fontSize: '14px', color: 'var(--gold)', marginTop: '5px' }}>
-          {brideName} &amp; {groomName}
-        </div>
-      </div>
-    </div>
   );
 }

@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { Check } from 'lucide-react';
 import { useFormContext } from 'react-hook-form';
 import type { UpsertWeddingInput, WelcomeTemplate } from './schema';
+import { TEMPLATES } from './templates';
 
 /**
  * Opening screen picker (Style tab). Guests see this before the invitation:
@@ -24,59 +25,9 @@ import type { UpsertWeddingInput, WelcomeTemplate } from './schema';
  * inline RSVP. Music, PDF and the RSVP data
  * are the same for all eight.
  *
- * Unset (null) behaves as the envelope here and on the guest site.
+ * Unset (null) behaves as the envelope here and on the guest site. Titles
+ * and blurbs live in templates.ts.
  */
-const OPTIONS: ReadonlyArray<{ id: WelcomeTemplate; title: string; tag: string; blurb: string }> = [
-  {
-    id: 'envelope',
-    title: 'Sealed envelope',
-    tag: 'Template 1',
-    blurb: 'A wax-sealed envelope with the guest’s name. Opens in about 2 seconds.',
-  },
-  {
-    id: 'garden',
-    title: 'A Garden in Bloom',
-    tag: 'Template 2',
-    blurb: 'A painted garden arch that reveals the couple, then your names. About 8 seconds, skippable.',
-  },
-  {
-    id: 'heirloom',
-    title: 'Golden Heirloom',
-    tag: 'Template 3',
-    blurb: 'A blush envelope under a gold seal, then a linen invitation with a scratch-off date heart, story book and inline RSVP.',
-  },
-  {
-    id: 'pavilion',
-    title: 'Gilded Pavilion',
-    tag: 'Template 4',
-    blurb: 'A gatefold card held by a lotus medallion, then a gilded arch with oil lamps, a fold-out date card, story chapters and inline RSVP.',
-  },
-  {
-    id: 'crimson',
-    title: 'Crimson Seal',
-    tag: 'Template 5',
-    blurb: 'A red wax seal that cracks open, then a richly animated invitation: golden-hour terrace, scratch-off date, page-flip story book, falling petals and inline RSVP. Made for phones.',
-  },
-  {
-    id: 'lantern',
-    title: 'Lantern Dusk',
-    tag: 'Template 6',
-    blurb: 'Guests light a lantern and the glow reveals a painted couple at sunset, then a lantern countdown, stacking story cards, a photo reel and inline RSVP. Made for phones.',
-  },
-  {
-    id: 'snowglobe',
-    title: 'Winter Snow Globe',
-    tag: 'Template 7',
-    blurb: 'Guests shake a snow globe and fall through the glass into a chapel valley at night: falling snow, bauble countdown, footprints through your story, a photo wall and inline RSVP. Made for phones.',
-  },
-  {
-    id: 'enchanted',
-    title: 'Enchanted Door',
-    tag: 'Template 8',
-    blurb: 'The couple walk to a door in a flowering tree; it opens and its light floods into an ivory invitation framed by burgundy dahlias, with red butterflies, a gold-thread love story, countdown, photo reel, venue map and inline RSVP. Made for phones.',
-  },
-];
-
 export function WelcomeTemplatePicker({ envelopePaper, seal }: { envelopePaper: string; seal: string }) {
   const { watch, setValue } = useFormContext<UpsertWeddingInput>();
   const current: WelcomeTemplate = watch('welcomeTemplate') ?? 'envelope';
@@ -88,10 +39,10 @@ export function WelcomeTemplatePicker({ envelopePaper, seal }: { envelopePaper: 
         Opening screen
       </h2>
       <p className="mt-1 mb-4 text-xs text-muted-foreground">
-        What guests tap to open their invitation. Music starts on that tap. Save, then use Preview as guest to watch it.
+        What guests tap to open their invitation. Music starts on that tap. The phone on the right shows it — press Play live to tap through it.
       </p>
       <div className="grid gap-3" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))' }}>
-        {OPTIONS.map((option) => {
+        {TEMPLATES.map((option) => {
           const { id } = option;
           const active = id === current;
           return (

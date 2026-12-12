@@ -9,6 +9,16 @@ const DEV_MEDIA_ORIGINS = isProd ? "" : " http://localhost:* http://127.0.0.1:*"
 // bootstrap scripts and CSS-in-JS; there is no user-supplied HTML rendered
 // on this app (no dangerouslySetInnerHTML), so this is not an XSS escape
 // hatch for attacker-controlled content.
+// The Style tab's phone preview frames the guest site's admin preview link
+// (/invite/pv_…). The guest site allows only this origin to frame it.
+const GUEST_ORIGIN = (() => {
+  try {
+    return new URL(process.env.NEXT_PUBLIC_GUEST_BASE_URL || "http://localhost:3001").origin;
+  } catch {
+    return "";
+  }
+})();
+
 const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'" + (isProd ? "" : " 'unsafe-eval'"),
@@ -24,6 +34,7 @@ const CSP = [
   "media-src 'self' blob: https:" + DEV_MEDIA_ORIGINS,
   "font-src 'self' data: https://fonts.gstatic.com",
   "connect-src 'self'",
+  ...(GUEST_ORIGIN ? [`frame-src ${GUEST_ORIGIN}`] : []),
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

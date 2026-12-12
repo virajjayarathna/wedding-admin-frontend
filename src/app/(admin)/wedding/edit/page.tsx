@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, useMemo } from 'react';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { FormProvider, useForm, type FieldErrors } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -26,6 +26,8 @@ import { MediaTab } from '@/features/wedding/media-tab';
 import { VenueRsvpTab } from '@/features/wedding/venue-rsvp-tab';
 import { TimelineTab } from '@/features/wedding/timeline-tab';
 import { StyleTab } from '@/features/wedding/style-tab';
+import { guestDisplayName } from '@/features/wedding/templates';
+import { useGuests } from '@/features/guests/hooks';
 
 type Tab = 'basics' | 'media' | 'venue_rsvp' | 'timeline' | 'style' | 'pdf';
 const TAB_VALUES: Tab[] = ['basics', 'media', 'venue_rsvp', 'timeline', 'style', 'pdf'];
@@ -271,7 +273,7 @@ function WeddingEditorContent() {
               <TimelineTab />
             </TabsContent>
             <TabsContent value="style">
-              <StyleTab />
+              <StyleTabWithGuests previewUrl={previewUrl} />
             </TabsContent>
             <TabsContent value="pdf">
               <PdfTab />
@@ -295,4 +297,21 @@ export default function WeddingEditorPage() {
       <WeddingEditorContent />
     </Suspense>
   );
+}
+
+/**
+ * The Style tab's "Preview as" picker lists real guests. Fetched here, where
+ * features are composed (features may not import each other), and only while
+ * the Style tab is open.
+ */
+function StyleTabWithGuests({ previewUrl }: { previewUrl: string | null }) {
+  const { data } = useGuests({});
+  const guests = useMemo(
+    () =>
+      (data?.guests ?? [])
+        .map((g) => ({ id: g.id, name: guestDisplayName(g) }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [data]
+  );
+  return <StyleTab previewUrl={previewUrl} guests={guests} />;
 }
