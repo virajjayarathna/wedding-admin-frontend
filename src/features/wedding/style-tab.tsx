@@ -1,19 +1,15 @@
 'use client';
 
 import { useFormContext } from 'react-hook-form';
-import { RotateCcw, AlertTriangle, Check } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
-  THEME_PRESETS,
   HEADING_FONTS,
   BODY_FONTS,
   getPreset,
   mix,
   resolveTheme,
   themeStyle,
-  contrastRatio,
   isDarkTheme,
   type ThemeFields,
   type ThemeTokens,
@@ -48,16 +44,6 @@ type ThemeFormState = Pick<
   bodyFont?: string;
 };
 
-const COLOR_FIELDS: Array<{ key: keyof ThemeFormState; presetKey: keyof ThemeTokens; label: string; hint: string }> = [
-  { key: 'primaryColor', presetKey: 'primary', label: 'Accent', hint: 'Names, rules, buttons, the monogram' },
-  { key: 'accentColor', presetKey: 'primaryLight', label: 'Accent light', hint: 'Hairline borders and soft fills' },
-  { key: 'bgColor', presetKey: 'background', label: 'Page background', hint: 'Behind everything' },
-  { key: 'surfaceColor', presetKey: 'surface', label: 'Section tint', hint: 'The banded section backgrounds' },
-  { key: 'cardColor', presetKey: 'card', label: 'Card', hint: 'Invitation card, modals, inputs' },
-  { key: 'textColor', presetKey: 'text', label: 'Text', hint: 'Body copy and headings' },
-  { key: 'mutedColor', presetKey: 'muted', label: 'Muted', hint: 'Secondary and de-emphasised text' },
-];
-
 const isSet = (v: string | null | undefined) => !!v && v.trim() !== '';
 
 function formToFields(v: ThemeFormState): ThemeFields {
@@ -73,28 +59,6 @@ function formToFields(v: ThemeFormState): ThemeFields {
     fontFamily: isSet(v.fontFamily) ? v.fontFamily : null,
     bodyFont: isSet(v.bodyFont) ? v.bodyFont : null,
   };
-}
-
-interface ContrastCheck {
-  label: string;
-  ratio: number;
-  min: number;
-}
-
-/**
- * Readability checks. The three text rows use the WCAG AA threshold of 4.5:1.
- * The accent gets a much lower floor (1.8:1) on purpose — it's only ever used
- * for display-size script, hairline rules and the monogram, never body copy,
- * and classic wedding gold on white is ~2.1:1 by nature. All of these are
- * warnings, not blocks.
- */
-function contrastChecks(t: ThemeTokens): ContrastCheck[] {
-  return [
-    { label: 'Body text on page', ratio: contrastRatio(t.text, t.background), min: 4.5 },
-    { label: 'Body text on card', ratio: contrastRatio(t.text, t.card), min: 4.5 },
-    { label: 'Muted text on page', ratio: contrastRatio(t.muted, t.background), min: 4.5 },
-    { label: 'Accent visible on cards', ratio: contrastRatio(t.primary, t.card), min: 1.8 },
-  ];
 }
 
 export function StyleTab() {
@@ -144,25 +108,6 @@ export function StyleTab() {
   // memoizing on it would never hit — these are cheap pure computations.
   const tokens = resolveTheme(formToFields(formState));
   const previewVars = themeStyle(tokens, preset.seal) as React.CSSProperties;
-  const checks = contrastChecks(tokens);
-  const failing = checks.filter((c) => c.ratio < c.min);
-
-  /** Applying a preset clears every override — one click, one coherent result. */
-  function applyPreset(id: string) {
-    const p = getPreset(id);
-    patch({
-      themePreset: p.id,
-      primaryColor: '',
-      accentColor: '',
-      bgColor: '',
-      surfaceColor: '',
-      cardColor: '',
-      textColor: '',
-      mutedColor: '',
-      fontFamily: '',
-      bodyFont: '',
-    });
-  }
 
   const dateText = weddingDate
     ? new Date(`${weddingDate}T00:00:00`).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -174,42 +119,6 @@ export function StyleTab() {
       <div className="grid gap-5">
         <WelcomeTemplatePicker envelopePaper={mix(tokens.primaryLight, tokens.text, 0.1)} seal={preset.seal} />
         <div className="rounded-xl border bg-card p-5">
-          <h2 className="m-0 text-[15px] font-semibold">Theme</h2>
-          <p className="mt-1 mb-4 text-xs text-muted-foreground">
-            Sets the colours and typography of the entire invitation — envelope, hero, card, timeline and buttons.
-          </p>
-          <div className="grid gap-2.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
-            {THEME_PRESETS.map((p) => {
-              const active = p.id === preset.id;
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => applyPreset(p.id)}
-                  title={p.blurb}
-                  className={`cursor-pointer rounded-lg border-[1.5px] p-2.5 text-left transition-colors ${
-                    active ? 'border-primary bg-muted' : 'border-border'
-                  }`}
-                >
-                  <div className="mb-2 flex h-8.5 overflow-hidden rounded-md">
-                    <span className="flex-[2]" style={{ background: p.background }} />
-                    <span className="flex-1" style={{ background: p.surface }} />
-                    <span className="flex-[1.4]" style={{ background: p.primary }} />
-                    <span className="flex-1" style={{ background: p.primaryLight }} />
-                    <span className="flex-[0.7]" style={{ background: p.text }} />
-                  </div>
-                  <div className="flex items-center gap-1.5 text-[12.5px] font-semibold">
-                    {active && <Check className="size-3" />}
-                    {p.label}
-                  </div>
-                  <div className="mt-0.5 text-[10.5px] leading-snug text-muted-foreground">{p.blurb}</div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="rounded-xl border bg-card p-5">
           <h2 className="m-0 text-[15px] font-semibold">Typography</h2>
           <p className="mt-1 mb-3.5 text-xs text-muted-foreground">
             Overrides the preset&apos;s pairing. The script face used for the couple&apos;s names stays Great Vibes.
@@ -218,61 +127,6 @@ export function StyleTab() {
             <FontPicker label="Headings" options={HEADING_FONTS} presetValue={preset.headingFont} value={formState.fontFamily ?? ''} onChange={(v) => patch({ fontFamily: v })} />
             <FontPicker label="Body text" options={BODY_FONTS} presetValue={preset.bodyFont} value={formState.bodyFont ?? ''} onChange={(v) => patch({ bodyFont: v })} />
           </div>
-        </div>
-
-        <div className="rounded-xl border bg-card p-5">
-          <h2 className="m-0 text-[15px] font-semibold">Fine-tune colours</h2>
-          <p className="mt-1 text-xs text-muted-foreground">Optional. Anything you don&apos;t touch follows {preset.label}.</p>
-
-          <div className="mt-3.5 grid gap-0.5">
-            {COLOR_FIELDS.map((field) => {
-              const overridden = isSet(formState[field.key]);
-              const current = overridden ? formState[field.key]! : preset[field.presetKey];
-              return (
-                <div key={field.key} className="flex items-center gap-3 border-b py-2">
-                  <input
-                    type="color"
-                    value={current}
-                    onChange={(e) => patch({ [field.key]: e.target.value } as Partial<ThemeFormState>)}
-                    className="size-9 shrink-0 cursor-pointer border-none bg-none p-0"
-                    aria-label={field.label}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[13px] font-medium">{field.label}</div>
-                    <div className="text-[11px] text-muted-foreground">{field.hint}</div>
-                  </div>
-                  <code className="text-[11px] text-muted-foreground uppercase">{current}</code>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => patch({ [field.key]: '' } as Partial<ThemeFormState>)}
-                    disabled={!overridden}
-                    title={overridden ? `Reset to ${preset.label}` : 'Following the preset'}
-                    className={overridden ? '' : 'opacity-25'}
-                  >
-                    <RotateCcw className="size-3.5" />
-                  </Button>
-                </div>
-              );
-            })}
-          </div>
-
-          {failing.length > 0 && (
-            <div className="mt-4 rounded-lg border border-warning bg-muted p-3.5">
-              <div className="mb-1.5 flex items-center gap-1.5 text-[12.5px] font-semibold">
-                <AlertTriangle className="size-3.5" /> Hard to read
-              </div>
-              <ul className="m-0 pl-4.5 text-[11.5px] leading-relaxed text-muted-foreground">
-                {failing.map((c) => (
-                  <li key={c.label}>
-                    {c.label}: {c.ratio.toFixed(1)}:1 — needs {c.min}:1
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-2 text-[11px] text-muted-foreground">Guests will read this on a phone, often outdoors. You can still save it.</p>
-            </div>
-          )}
         </div>
       </div>
 
