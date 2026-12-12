@@ -40,6 +40,8 @@ export function TemplatePoster({ template, content }: { template: WelcomeTemplat
       return <SnowglobePoster {...content} />;
     case 'enchanted':
       return <EnchantedPoster {...content} />;
+    case 'silk':
+      return <SilkPoster {...content} />;
     default:
       return <EnvelopePoster {...content} />;
   }
@@ -389,6 +391,70 @@ function EnchantedPoster({ guestName, names }: PosterContent) {
           Tap to enter
         </span>
       </div>
+    </Fill>
+  );
+}
+
+/* ── Template 9 ─────────────────────────────────────────────────────────── */
+
+const SILK_MUTED = '#5f655c';
+const GOLD_INK = '#8a6a2a';
+
+function SilkPoster({ guestName, names }: PosterContent) {
+  const long = names.join('').length > 22;
+  return (
+    <Fill background="linear-gradient(168deg, #fafbfc 0%, #eef0f2 38%, #e6e8eb 70%, #fafbfc 100%)">
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            'linear-gradient(112deg, transparent 18%, rgba(255,255,255,0.9) 25%, transparent 33%), linear-gradient(116deg, transparent 38%, rgba(160,166,176,0.28) 46%, transparent 55%), linear-gradient(110deg, transparent 58%, rgba(255,255,255,0.95) 65%, transparent 72%)',
+        }}
+      />
+      <div className="absolute inset-x-0 top-[150px] px-8 text-center">
+        <p style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 13, fontWeight: 600, letterSpacing: '0.42em', textTransform: 'uppercase', color: SILK_MUTED }}>
+          You are invited
+        </p>
+        <p className="mt-2 [overflow-wrap:anywhere]" style={{ fontFamily: 'var(--font-script)', fontSize: long ? 32 : 40, lineHeight: 1.2, color: GOLD_INK }}>
+          {names[0]} &amp; {names[1]}
+        </p>
+      </div>
+      <div className="absolute top-[400px] left-1/2 w-[340px] -translate-x-1/2" style={{ aspectRatio: '300 / 212' }}>
+        <svg viewBox="0 0 300 212" className="absolute inset-0 size-full" aria-hidden="true">
+          <defs>
+            <radialGradient id="ps-silk-wax" cx="0.36" cy="0.3" r="0.8">
+              <stop offset="0" stopColor="#f3dfa6" />
+              <stop offset="0.5" stopColor="#c9a24a" />
+              <stop offset="1" stopColor="#8a6a26" />
+            </radialGradient>
+            <filter id="ps-silk-shadow" x="-10%" y="-10%" width="120%" height="140%">
+              <feDropShadow dx="0" dy="10" stdDeviation="10" floodOpacity="0.2" />
+            </filter>
+          </defs>
+          <g filter="url(#ps-silk-shadow)">
+            <rect width="300" height="212" rx="3" fill="#7f8a74" />
+          </g>
+          <path d="M0 0 L153 117 L0 212 Z" fill="#8a957e" />
+          <path d="M300 0 L147 117 L300 212 Z" fill="#8a957e" />
+          <path d="M0 212 L150 100 L300 212 Z" fill="#919b85" />
+          <path d="M0 0 H300 L150 134 Z" fill="#949e88" stroke="rgba(60,70,50,0.25)" strokeWidth="1" />
+          <circle cx="150" cy="134" r="31" fill="url(#ps-silk-wax)" />
+          <circle cx="150" cy="134" r="22" fill="none" stroke="rgba(120,90,30,0.55)" strokeWidth="1.4" />
+          <path d="M150 152 C 149 140, 150 128, 152 114" stroke="rgba(110,82,30,0.8)" strokeWidth="1.5" fill="none" />
+        </svg>
+        <p
+          className="absolute inset-x-6 top-[30px] text-center [overflow-wrap:anywhere]"
+          style={{ fontFamily: 'var(--font-script)', fontSize: guestName.length > 26 ? 20 : 25, lineHeight: 1.2, color: '#fbfaf6' }}
+        >
+          Dear {guestName}
+        </p>
+      </div>
+      <p
+        className="absolute inset-x-0 bottom-[90px] text-center"
+        style={{ fontFamily: "'Cormorant Garamond', serif", fontSize: 12.5, fontWeight: 600, letterSpacing: '0.36em', textTransform: 'uppercase', color: SILK_MUTED }}
+      >
+        Tap the seal to open
+      </p>
     </Fill>
   );
 }

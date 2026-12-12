@@ -1,11 +1,11 @@
 import type { WelcomeTemplate } from './schema';
 
 /**
- * The eight guest templates, as the Style tab describes them: the picker
+ * The nine guest templates, as the Style tab describes them: the picker
  * cards, the phone preview's poster and status bar, and which typography
  * settings each one actually reads.
  *
- * The typography facts mirror wedding-client-frontend — templates 3 to 6 and 8 set
+ * The typography facts mirror wedding-client-frontend — templates 3 to 6, 8 and 9 set
  * their own display faces in their CSS modules (features/<template>/*.module.css,
  * `--hl-font-display` and friends), so a heading choice never reaches them.
  * Every template inherits the body font. If a template starts or stops using
@@ -141,6 +141,20 @@ export const TEMPLATES: readonly TemplateInfo[] = [
     ],
     headingOverride: null,
     bodyOverride: 'RSVP form labels, fields and send button',
+  },
+  {
+    id: 'silk',
+    title: 'Sage & Silk',
+    tag: 'Template 9',
+    blurb: 'A sage envelope on white silk under a gold wax seal; the seal cracks, two arched cards rise out, and the silk becomes the invitation: arched tiles, a torn-paper countdown, your story on a drawn line, arched details, photo grid, venue map, inline RSVP and a raised RSVP tab. Made for phones.',
+    screen: 'light',
+    statusBar: '#eef0f2',
+    signature: [
+      { family: 'Cormorant Garamond', role: 'Names, titles, labels, story and details' },
+      { family: 'Great Vibes', role: 'Monogram, guest name and script titles' },
+    ],
+    headingOverride: null,
+    bodyOverride: 'RSVP form notes and messages',
   },
 ];
 

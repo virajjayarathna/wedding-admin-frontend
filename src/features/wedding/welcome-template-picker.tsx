@@ -11,8 +11,8 @@ import { TEMPLATES } from './templates';
  * template 1 is the sealed envelope, template 2 is "A Garden in Bloom",
  * template 3 is "Golden Heirloom", template 4 is "Gilded Pavilion", template 5
  * is "Crimson Seal", template 6 is "Lantern Dusk", template 7 is "Winter
- * Snow Globe", template 8 is "Enchanted Door". Colours always come from the theme below. Templates 1 and
- * 2 change only the opening; templates 3 to 8 also bring their own
+ * Snow Globe", template 8 is "Enchanted Door", template 9 is "Sage & Silk". Colours always come from the theme below. Templates 1 and
+ * 2 change only the opening; templates 3 to 9 also bring their own
  * invitation layout (3: scratch-off date, story book, arched gallery; 4:
  * fold-out date card, story chapters, order of the day, venue postcard; 5:
  * animated terrace, flip-page story book, scroll-drawn timeline, falling
@@ -21,9 +21,11 @@ import { TEMPLATES } from './templates';
  * inside the globe, bauble countdown, footprints story, tab bar — built for phones; 8: an
  * enchanted door that opens onto ivory paper framed in burgundy dahlias, red
  * butterflies, a gold-thread story, save-the-date drawer, photo reel, painted
- * venue map, pill tab bar — built for phones) with an
+ * venue map, pill tab bar — built for phones; 9: a sage envelope and gold seal on
+ * white silk opening onto arched tiles, a torn-paper countdown, a drawn story
+ * line, an arched photo grid and a raised RSVP tab — built for phones) with an
  * inline RSVP. Music, PDF and the RSVP data
- * are the same for all eight.
+ * are the same for all nine.
  *
  * Unset (null) behaves as the envelope here and on the guest site. Titles
  * and blurbs live in templates.ts.
@@ -61,7 +63,9 @@ export function WelcomeTemplatePicker({ envelopePaper, seal }: { envelopePaper: 
                 className="sr-only"
               />
               <div className="mb-2.5 aspect-[4/3] overflow-hidden rounded-md bg-muted">
-                {id === 'enchanted' ? (
+                {id === 'silk' ? (
+                  <SilkThumb />
+                ) : id === 'enchanted' ? (
                   <Image src="/templates/enchanted.webp" alt="" width={480} height={360} className="size-full object-cover" />
                 ) : id === 'snowglobe' ? (
                   <Image src="/templates/snowglobe.webp" alt="" width={480} height={360} className="size-full object-cover" />
@@ -96,6 +100,42 @@ export function WelcomeTemplatePicker({ envelopePaper, seal }: { envelopePaper: 
         })}
       </div>
     </fieldset>
+  );
+}
+
+/** Template 9: a sage envelope under a gold wax seal on white silk, two arched cards peeking out. */
+function SilkThumb() {
+  return (
+    <svg viewBox="0 0 160 120" className="size-full" aria-hidden="true">
+      <defs>
+        <linearGradient id="silk-thumb-silk" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#f7f8f9" />
+          <stop offset="0.45" stopColor="#e6e8eb" />
+          <stop offset="0.7" stopColor="#f9fafb" />
+          <stop offset="1" stopColor="#dfe2e6" />
+        </linearGradient>
+        <radialGradient id="silk-thumb-wax" cx="0.36" cy="0.3" r="0.8">
+          <stop offset="0" stopColor="#f3dfa6" />
+          <stop offset="0.5" stopColor="#c9a24a" />
+          <stop offset="1" stopColor="#8a6a26" />
+        </radialGradient>
+      </defs>
+      <rect width="160" height="120" fill="url(#silk-thumb-silk)" />
+      <path d="M-10 40 C 40 20, 90 70, 170 30" stroke="#ffffff" strokeWidth="10" fill="none" opacity="0.7" />
+      <path d="M-10 92 C 50 70, 100 110, 170 80" stroke="#cfd3d8" strokeWidth="8" fill="none" opacity="0.5" />
+      <path d="M38 52 L80 26 L122 52 Z" fill="#a3ad96" />
+      <path d="M56 70 V40 a16 16 0 0 1 32 0 V70 Z" fill="#fbfaf6" />
+      <path d="M76 72 V52 a13 13 0 0 1 26 0 V72 Z" fill="#b9c3ad" />
+      <text x="72" y="40" textAnchor="middle" fontSize="4" fill="#7b8172" fontFamily="serif" letterSpacing="1">27 . 12 . 26</text>
+      <text x="89" y="61" textAnchor="middle" fontSize="7" fill="#5f6a55" fontStyle="italic" fontFamily="serif">N&amp;K</text>
+      <rect x="38" y="52" width="84" height="44" rx="1.5" fill="#8b9580" />
+      <path d="M38 52 L80 78 L122 52 L122 96 L38 96 Z" fill="#949e89" />
+      <path d="M38 96 L80 70 L122 96 Z" fill="#9aa48f" />
+      <circle cx="44" cy="96" r="7" fill="url(#silk-thumb-wax)" />
+      <circle cx="128" cy="34" r="1.6" fill="#ffffff" stroke="#c8ccd2" strokeWidth="0.4" />
+      <circle cx="133" cy="40" r="1.3" fill="#ffffff" stroke="#c8ccd2" strokeWidth="0.4" />
+      <circle cx="124" cy="42" r="1.2" fill="#ffffff" stroke="#c8ccd2" strokeWidth="0.4" />
+    </svg>
   );
 }
 
