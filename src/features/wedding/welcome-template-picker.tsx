@@ -10,16 +10,19 @@ import type { UpsertWeddingInput, WelcomeTemplate } from './schema';
  * template 1 is the sealed envelope, template 2 is "A Garden in Bloom",
  * template 3 is "Golden Heirloom", template 4 is "Gilded Pavilion", template 5
  * is "Crimson Seal", template 6 is "Lantern Dusk", template 7 is "Winter
- * Snow Globe". Colours always come from the theme below. Templates 1 and
- * 2 change only the opening; templates 3 to 7 also bring their own
+ * Snow Globe", template 8 is "Enchanted Door". Colours always come from the theme below. Templates 1 and
+ * 2 change only the opening; templates 3 to 8 also bring their own
  * invitation layout (3: scratch-off date, story book, arched gallery; 4:
  * fold-out date card, story chapters, order of the day, venue postcard; 5:
  * animated terrace, flip-page story book, scroll-drawn timeline, falling
  * petals — built for phones; 6: a lantern-lit painting, hanging-lantern
  * countdown, stacking story cards, photo reel — built for phones; 7: a snowy valley
- * inside the globe, bauble countdown, footprints story, tab bar — built for phones) with an
+ * inside the globe, bauble countdown, footprints story, tab bar — built for phones; 8: an
+ * enchanted door that opens onto ivory paper framed in burgundy dahlias, red
+ * butterflies, a gold-thread story, save-the-date drawer, photo reel, painted
+ * venue map, pill tab bar — built for phones) with an
  * inline RSVP. Music, PDF and the RSVP data
- * are the same for all seven.
+ * are the same for all eight.
  *
  * Unset (null) behaves as the envelope here and on the guest site.
  */
@@ -66,6 +69,12 @@ const OPTIONS: ReadonlyArray<{ id: WelcomeTemplate; title: string; tag: string; 
     tag: 'Template 7',
     blurb: 'Guests shake a snow globe and fall through the glass into a chapel valley at night: falling snow, bauble countdown, footprints through your story, a photo wall and inline RSVP. Made for phones.',
   },
+  {
+    id: 'enchanted',
+    title: 'Enchanted Door',
+    tag: 'Template 8',
+    blurb: 'The couple walk to a door in a flowering tree; it opens and its light floods into an ivory invitation framed by burgundy dahlias, with red butterflies, a gold-thread love story, countdown, photo reel, venue map and inline RSVP. Made for phones.',
+  },
 ];
 
 export function WelcomeTemplatePicker({ envelopePaper, seal }: { envelopePaper: string; seal: string }) {
@@ -101,7 +110,9 @@ export function WelcomeTemplatePicker({ envelopePaper, seal }: { envelopePaper: 
                 className="sr-only"
               />
               <div className="mb-2.5 aspect-[4/3] overflow-hidden rounded-md bg-muted">
-                {id === 'snowglobe' ? (
+                {id === 'enchanted' ? (
+                  <Image src="/templates/enchanted.webp" alt="" width={480} height={360} className="size-full object-cover" />
+                ) : id === 'snowglobe' ? (
                   <Image src="/templates/snowglobe.webp" alt="" width={480} height={360} className="size-full object-cover" />
                 ) : id === 'lantern' ? (
                   <Image src="/templates/lantern.webp" alt="" width={480} height={360} className="size-full object-cover" />
