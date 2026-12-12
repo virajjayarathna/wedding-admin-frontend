@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { WeddingDetails } from '@/lib/types';
 import * as api from './api';
 import type { UpsertWeddingInput, TimelineEvent } from './schema';
 
@@ -13,27 +14,44 @@ export function useRsvpSummary() {
   return useQuery({ queryKey: rsvpSummaryKey, queryFn: api.getRsvpSummary });
 }
 
+/**
+ * Mutation responses are not the GET shape: timeline returns only
+ * `{ timeline }`, publish only `{ isPublished, weddingSlug }`, and upsert the
+ * raw row (unproxied media URLs, no ceremonyType). Writing them straight into
+ * the cache wiped every other field, which the editor form then reset to
+ * undefined. Merge for an instant update, then refetch the canonical shape.
+ */
+function useMergeIntoWedding() {
+  const queryClient = useQueryClient();
+  return (patch: Partial<WeddingDetails>) => {
+    queryClient.setQueryData<WeddingDetails | null>(weddingKey, (old) => (old ? { ...old, ...patch } : old));
+    return queryClient.invalidateQueries({ queryKey: weddingKey });
+  };
+}
+
 export function useUpsertWedding() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: UpsertWeddingInput) => api.upsertWedding(input),
-    onSuccess: (data) => queryClient.setQueryData(weddingKey, data),
+    // The form already holds what was saved; the upsert row has raw media
+    // URLs, so just refetch the canonical GET shape.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: weddingKey }),
   });
 }
 
 export function useUpdateTimeline() {
-  const queryClient = useQueryClient();
+  const mergeIntoWedding = useMergeIntoWedding();
   return useMutation({
     mutationFn: (timeline: TimelineEvent[]) => api.updateTimeline(timeline),
-    onSuccess: (data) => queryClient.setQueryData(weddingKey, data),
+    onSuccess: (data) => mergeIntoWedding(data),
   });
 }
 
 export function useTogglePublish() {
-  const queryClient = useQueryClient();
+  const mergeIntoWedding = useMergeIntoWedding();
   return useMutation({
     mutationFn: api.togglePublish,
-    onSuccess: (data) => queryClient.setQueryData(weddingKey, data),
+    onSuccess: (data) => mergeIntoWedding(data),
   });
 }
 

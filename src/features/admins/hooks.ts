@@ -1,4 +1,5 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import type { Admin } from '@/lib/types';
 import * as api from './api';
 import type { ListAdminsParams } from './api';
 import type { CreateAdminInput, UpdateAdminInput, SubscriptionInput, ResetPasswordInput } from './schema';
@@ -27,12 +28,19 @@ export function useCreateAdmin() {
   });
 }
 
+// PATCH endpoints return only the columns they touched (no createdAt, no
+// wedding), so merge into the cached detail instead of replacing it —
+// replacing left the page rendering `new Date(undefined)`.
+function mergeAdminDetail(queryClient: QueryClient, id: string, patch: Partial<Admin>) {
+  queryClient.setQueryData<Admin>(['superadmin', 'admins', id], (prev) => (prev ? { ...prev, ...patch } : prev));
+}
+
 export function useUpdateAdmin(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: UpdateAdminInput) => api.updateAdmin(id, input),
     onSuccess: (data) => {
-      queryClient.setQueryData(['superadmin', 'admins', id], data);
+      mergeAdminDetail(queryClient, id, data);
       queryClient.invalidateQueries({ queryKey: ['superadmin', 'admins'], exact: false });
     },
   });
@@ -51,7 +59,7 @@ export function useUpdateSubscription(id: string) {
   return useMutation({
     mutationFn: (input: SubscriptionInput) => api.updateSubscription(id, input),
     onSuccess: (data) => {
-      queryClient.setQueryData(['superadmin', 'admins', id], data);
+      mergeAdminDetail(queryClient, id, data);
       queryClient.invalidateQueries({ queryKey: ['superadmin', 'admins'], exact: false });
     },
   });
